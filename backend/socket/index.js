@@ -61,8 +61,20 @@ function initializeSocket(server) {
     // Send current online users to the newly connected user
     socket.emit('online_users', Array.from(onlineUsers.keys()));
 
+    // Anyone signed in can send any data with an event. An error escaping a handler would stop the whole
+    // server, so a bad event is logged and refused instead.
+    const on = (event, handler) =>
+      socket.on(event, async (data) => {
+        try {
+          await handler(data ?? {});
+        } catch (error) {
+          console.error(`Socket event ${event} from user ${userId} failed:`, error.message);
+          socket.emit('error', { message: 'That could not be processed.' });
+        }
+      });
+
     // Handle sending direct messages
-    socket.on('send_message', async (data) => {
+    on('send_message', async (data) => {
       const recipientId = Number(data.recipientId);
       const content = typeof data.content === 'string' ? data.content.trim() : '';
       if (!content || content.length > 1000) {
@@ -115,16 +127,16 @@ function initializeSocket(server) {
       Boolean(db.prepare('SELECT 1 FROM room_members WHERE room_id = ? AND user_id = ?').get(roomId, userId));
 
     // Only members hear a room's live messages.
-    socket.on('join-room', (roomId) => {
+    on('join-room', (roomId) => {
       if (isMember(roomId)) socket.join(`room_${roomId}`);
     });
 
-    socket.on('leave-room', (roomId) => {
+    on('leave-room', (roomId) => {
       socket.leave(`room_${roomId}`);
     });
 
     // Voice chat WebRTC signaling events
-    socket.on('voice-join-room', (data) => {
+    on('voice-join-room', (data) => {
       const { roomId } = data;
       if (!isMember(roomId)) return;
       socket.join(`voice_${roomId}`);
@@ -138,7 +150,7 @@ function initializeSocket(server) {
       });
     });
 
-    socket.on('voice-leave-room', (data) => {
+    on('voice-leave-room', (data) => {
       const { roomId } = data;
       
       // Leave voice channel
@@ -149,7 +161,7 @@ function initializeSocket(server) {
     });
 
     // A signal opens a microphone connection, so it only passes between people in the same call.
-    socket.on('voice-signal', async (data) => {
+    on('voice-signal', async (data) => {
       const { roomId, targetUserId, signal } = data;
       const call = `voice_${roomId}`;
       if (!socket.rooms.has(call)) return;
@@ -159,7 +171,7 @@ function initializeSocket(server) {
         .forEach((target) => target.emit('voice-signal', { fromUserId: userId, signal }));
     });
 
-    socket.on('voice-mute-toggle', (data) => {
+    on('voice-mute-toggle', (data) => {
       const { roomId, isMuted } = data;
       if (!socket.rooms.has(`voice_${roomId}`)) return;
 

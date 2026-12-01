@@ -72,9 +72,12 @@ async function startServer() {
 
   const stop = async () => {
     // Wait for the exit: on Windows the database file stays locked until then.
-    const exited = new Promise((resolve) => child.once('exit', resolve));
-    child.kill();
-    await exited;
+    // A server that crashed during a test has already exited.
+    if (child.exitCode === null) {
+      const exited = new Promise((resolve) => child.once('exit', resolve));
+      child.kill();
+      await exited;
+    }
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
 
