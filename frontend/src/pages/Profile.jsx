@@ -4,6 +4,7 @@ import api, { errorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Layout from '../components/Layout';
 import Avatar from '../components/Avatar';
+import ChangePassword from '../components/ChangePassword';
 import Dialog from '../components/Dialog';
 import InterestTag from '../components/InterestTag';
 import TagPicker from '../components/TagPicker';
@@ -50,6 +51,8 @@ const ProfilePage = () => {
   const [form, setForm] = useState(null); // edit form, null while closed
   const [allTags, setAllTags] = useState([]);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
   const fail = useCallback((fallback) => (err) => setError(errorMessage(err, fallback)), []);
 
   useEffect(() => {
@@ -183,6 +186,12 @@ const ProfilePage = () => {
           </div>
         )}
 
+        {notice && (
+          <div className="notice" role="status" onClick={() => setNotice('')}>
+            {notice}
+          </div>
+        )}
+
         {hidden ? (
           <EmptyState title="This profile is private" message="Only its owner can see it." />
         ) : !profile ? (
@@ -232,6 +241,9 @@ const ProfilePage = () => {
                     <>
                       <button type="button" className="button button-primary" onClick={openEditor}>
                         Edit profile
+                      </button>
+                      <button type="button" className="button" onClick={() => setChangingPassword(true)}>
+                        Change password
                       </button>
                       <span className="label">{profile.is_profile_public === 0 ? 'Private profile' : 'Public profile'}</span>
                     </>
@@ -334,6 +346,15 @@ const ProfilePage = () => {
           </>
         )}
       </div>
+
+      <Dialog open={changingPassword} title="Change password" onClose={() => setChangingPassword(false)}>
+        <ChangePassword
+          onDone={() => {
+            setChangingPassword(false);
+            setNotice('Your password was changed.');
+          }}
+        />
+      </Dialog>
 
       <Dialog open={Boolean(form)} title="Edit profile" onClose={() => setForm(null)}>
         {form && (

@@ -1,11 +1,9 @@
 const { Server } = require('socket.io');
-const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 const { allowedOrigins } = require('../config/settings');
 const notificationsController = require('../controllers/notifications');
 const { startDeadlineChecker } = require('../utils/deadlineChecker');
-
-const JWT_SECRET = process.env.JWT_SECRET;
+const { accountOf } = require('../utils/tokens');
 
 // userId -> ids of that user's open sockets. Someone with two tabs stays online until both close.
 const onlineUsers = new Map();
@@ -29,9 +27,9 @@ function initializeSocket(server) {
     }
 
     try {
-      const decoded = jwt.verify(token, JWT_SECRET);
-      socket.userId = decoded.id;
-      socket.userRole = decoded.role;
+      const account = accountOf(token);
+      if (!account) return next(new Error('Authentication error'));
+      socket.userId = account.id;
       next();
     } catch (err) {
       next(new Error('Authentication error'));
@@ -48,13 +46,6 @@ function initializeSocket(server) {
 
     // Join a personal room for notifications
     socket.join(`user-${userId}`);
-
-    // Update last_seen to now in database
-    try {
-      db.prepare("UPDATE users SET last_seen = datetime('now') WHERE id = ?").run(userId);
-    } catch (error) {
-      console.error('Error updating last_seen on connect:', error);
-    }
 
     if (cameOnline) socket.broadcast.emit('user_online', { userId });
 

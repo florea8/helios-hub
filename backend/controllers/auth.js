@@ -1,13 +1,11 @@
 const db = require('../config/db');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { getIO } = require('../socket');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const { saveImage, removeUpload } = require('../utils/images');
 const { interestsOf, setInterests } = require('../utils/interests');
-
-const JWT_SECRET = process.env.JWT_SECRET;
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+const { signToken } = require('../utils/tokens');
 
 exports.register = asyncHandler(async (req, res) => {
   const { username, email, password, interests } = req.body;
@@ -50,11 +48,7 @@ exports.login = asyncHandler(async (req, res) => {
     throw new AppError('Invalid credentials', 401);
   }
 
-  const token = jwt.sign(
-    { id: user.id, role: user.role },
-    JWT_SECRET,
-    { expiresIn: JWT_EXPIRES_IN }
-  );
+  const token = signToken(user);
 
   logger.info('User logged in successfully', { userId: user.id, email });
 
@@ -68,6 +62,28 @@ exports.login = asyncHandler(async (req, res) => {
       profile_picture: user.profile_picture
     }
   });
+});
+
+// CHANGE PASSWORD: ends every other session and answers with a token for this one
+exports.changePassword = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+
+  // 400 and not 401, which would sign the person out for a typo.
+  if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
+    throw new AppError('That is not your current password.', 400);
+  }
+  if (newPassword === currentPassword) {
+    throw new AppError('Choose a password different from the current one.', 400);
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const account = db
+    .prepare('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ? RETURNING id, role, token_version')
+    .get(passwordHash, req.user.id);
+
+  getIO().in(`user-${account.id}`).disconnectSockets(true);
+  res.json({ token: signToken(account) });
 });
 
 // Upload profile picture

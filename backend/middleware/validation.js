@@ -25,6 +25,11 @@ const profileLink = Joi.string()
   .allow('', null)
   .messages({ 'string.uri': 'Links must start with http:// or https://', 'string.uriCustomScheme': 'Links must start with http:// or https://' });
 
+const newPassword = Joi.string().min(6).max(100).required().messages({
+  'string.min': 'A password needs at least 6 characters.',
+  'string.max': 'A password can have at most 100 characters.'
+});
+
 // Validation schemas
 const schemas = {
   // Auth schemas
@@ -38,13 +43,18 @@ const schemas = {
         'string.pattern.base': 'Username can only contain letters, numbers, underscores, dots and hyphens'
       }),
     email: Joi.string().email().required(),
-    password: Joi.string().min(6).max(100).required(),
+    password: newPassword,
     interests: Joi.array().items(Joi.number().integer().positive()).max(8).unique().default([])
   }),
 
   login: Joi.object({
     email: Joi.string().email().required(),
     password: Joi.string().required()
+  }),
+
+  changePassword: Joi.object({
+    currentPassword: Joi.string().required().messages({ 'string.empty': 'Enter your current password.' }),
+    newPassword
   }),
 
   // Post schemas

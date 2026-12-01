@@ -36,11 +36,13 @@ export const AuthProvider = ({ children }) => {
 
   // A 401 on a request that carried a token means the session is over (expired, or the account is gone).
   // Signing out sends the person to the login page instead of leaving them on pages that all fail.
+  // A request sent with an older token says nothing about this session: the password was changed meanwhile.
   useEffect(() => {
     const id = api.interceptors.response.use(
       (res) => res,
       (err) => {
-        if (err.response?.status === 401 && err.config?.headers?.Authorization) {
+        const token = localStorage.getItem('token');
+        if (err.response?.status === 401 && token && err.config?.headers?.Authorization === `Bearer ${token}`) {
           localStorage.removeItem('token');
           setUser(null);
         }
@@ -66,6 +68,16 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
     };
     initAuth();
+  }, []);
+
+  // Changing the password in another tab replaces the token; take it over so live updates reconnect here too.
+  useEffect(() => {
+    const onStorage = ({ key, newValue }) => {
+      if (key !== 'token' || !newValue) return;
+      setUser((prev) => (prev && decodeToken(newValue)?.id === prev.id ? { ...prev, token: newValue } : prev));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   const login = async (token) => {

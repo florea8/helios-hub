@@ -21,6 +21,7 @@ async function startServer() {
       // Values set here win over backend/.env, so a low local limit cannot fail the tests.
       RATE_LIMIT_MAX_REQUESTS: '10000',
       RATE_LIMIT_MESSAGE_MAX: '10000',
+      RATE_LIMIT_AUTH_MAX: '10000',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

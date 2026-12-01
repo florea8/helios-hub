@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   twitter_url TEXT,
   is_profile_public INTEGER DEFAULT 1,
   points INTEGER DEFAULT 0,
+  token_version INTEGER NOT NULL DEFAULT 0,
   last_seen DATETIME DEFAULT CURRENT_TIMESTAMP,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -179,7 +180,7 @@ const ADDED_COLUMNS = {
   users: [
     'profile_picture TEXT', 'bio TEXT', 'location TEXT', 'website TEXT', 'github_url TEXT',
     'linkedin_url TEXT', 'twitter_url TEXT', 'is_profile_public INTEGER DEFAULT 1', 'points INTEGER DEFAULT 0',
-    'last_seen DATETIME',
+    'last_seen DATETIME', 'token_version INTEGER NOT NULL DEFAULT 0',
   ],
   posts: ["post_type TEXT DEFAULT 'standard'", 'image TEXT'],
   rooms: ['description TEXT', 'rules TEXT', 'music_url TEXT', 'music_title TEXT', 'music_added_by INTEGER', 'music_updated_at DATETIME', 'updated_at DATETIME'],
