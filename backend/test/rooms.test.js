@@ -53,7 +53,7 @@ test('handing a room over hands over its post too', async () => {
 
   // The old owner can no longer delete the room by deleting its post.
   assert.equal((await app.request('DELETE', `/api/posts/${postId}`, { token: owner.token })).status, 403);
-  assert.equal((await app.request('GET', `/api/rooms/${roomId}`)).status, 200);
+  assert.equal((await app.request('GET', `/api/rooms/${roomId}`, { token: owner.token })).status, 200);
   assert.equal((await app.request('POST', `/api/rooms/${roomId}/leave`, { token: owner.token })).status, 200);
   assert.equal((await app.request('DELETE', `/api/rooms/${roomId}`, { token: member.token })).status, 200);
 });
@@ -135,7 +135,7 @@ test('only the owner can delete a room, and its post and files go with it', asyn
   assert.equal((await app.request('DELETE', `/api/rooms/${roomId}`, { token: member.token })).status, 403);
   assert.equal((await app.request('DELETE', `/api/rooms/${roomId}`, { token: owner.token })).status, 200);
 
-  assert.equal((await app.request('GET', `/api/rooms/${roomId}`)).status, 404);
+  assert.equal((await app.request('GET', `/api/rooms/${roomId}`, { token: owner.token })).status, 404);
   assert.equal((await app.request('GET', `/api/posts/${postId}`, { token: owner.token })).status, 404);
   assert.ok(!fs.existsSync(file));
 });
@@ -199,4 +199,12 @@ test('changing a task that is not in the room is a 404, not a crash', async () =
     body: { title: 'Ghost', start_date: '2026-05-01', end_date: '2026-05-02', status: 'DONE' },
   });
   assert.equal(status, 404);
+});
+
+test('rooms and replies can only be read when signed in', async () => {
+  const { roomId, postId } = await app.openRoom(owner);
+  for (const url of ['/api/rooms', `/api/rooms/${roomId}`, `/api/posts/${postId}/comments`]) {
+    assert.equal((await app.request('GET', url)).status, 401, url);
+    assert.equal((await app.request('GET', url, { token: outsider.token })).status, 200, url);
+  }
 });

@@ -5,9 +5,9 @@ const { authenticate } = require('../middleware/mid');
 const { validate, validateId } = require('../middleware/validation');
 const { requireRoomMember } = require('../middleware/roomAccess');
 
-router.get('/', roomsController.getAllRooms);
+router.get('/', authenticate, roomsController.getAllRooms);
 router.post('/', authenticate, validate('createRoom'), roomsController.createRoom);
-router.get('/:id', validateId(), roomsController.getRoomById);
+router.get('/:id', authenticate, validateId(), roomsController.getRoomById);
 router.post('/:id/join', authenticate, validateId(), roomsController.joinRoom);
 router.post('/:id/leave', authenticate, validateId(), roomsController.leaveRoom);
 router.get('/:id/members', authenticate, validateId(), requireRoomMember('id'), roomsController.getRoomMembers);

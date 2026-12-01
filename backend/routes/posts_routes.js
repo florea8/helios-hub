@@ -16,7 +16,7 @@ router.post('/:id/like', authenticate, validateId(), postsController.likePost);
 router.delete('/:id/like', authenticate, validateId(), postsController.unlikePost);
 
 // Comments
-router.get('/:id/comments', validateId(), postsController.getComments);
+router.get('/:id/comments', authenticate, validateId(), postsController.getComments);
 router.post('/:id/comments', authenticate, validateId(), validate('addComment'), postsController.addComment);
 router.delete('/comments/:commentId', authenticate, validateId('commentId'), postsController.deleteComment);
 
