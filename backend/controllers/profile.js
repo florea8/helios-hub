@@ -1,28 +1,24 @@
 const db = require('../config/db');
 const { interestsOf, setInterests } = require('../utils/interests');
 
+const TEXT_FIELDS = ['bio', 'location', 'website', 'github_url', 'linkedin_url', 'twitter_url'];
+
 // Update user profile (bio, social links, privacy)
 exports.updateProfile = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { bio, location, website, github_url, linkedin_url, twitter_url, is_profile_public } = req.body;
+    const { is_profile_public } = req.body;
 
-    const stmt = db.prepare(`
-      UPDATE users 
-      SET bio = ?, location = ?, website = ?, github_url = ?, linkedin_url = ?, twitter_url = ?, is_profile_public = ?
-      WHERE id = ?
-    `);
-    
-    stmt.run(
-      bio || null, 
-      location || null, 
-      website || null, 
-      github_url || null, 
-      linkedin_url || null, 
-      twitter_url || null,
-      is_profile_public !== undefined ? (is_profile_public ? 1 : 0) : 1,
-      userId
-    );
+    // Only the fields sent change; an empty one is cleared.
+    const changes = TEXT_FIELDS.filter((field) => field in req.body).map((field) => [field, req.body[field] || null]);
+    if (is_profile_public !== undefined) changes.push(['is_profile_public', is_profile_public ? 1 : 0]);
+
+    if (changes.length) {
+      db.prepare(`UPDATE users SET ${changes.map(([field]) => `${field} = ?`).join(', ')} WHERE id = ?`).run(
+        ...changes.map(([, value]) => value),
+        userId
+      );
+    }
 
     res.json({ message: 'Profile updated successfully' });
   } catch (err) {

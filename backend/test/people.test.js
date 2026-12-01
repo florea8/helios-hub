@@ -83,3 +83,24 @@ test('a private profile is hidden, and nobody else sees your email', async () =>
   assert.equal((await app.request('GET', url, { token: visitor.token })).status, 403);
   assert.equal((await app.request('GET', url, { token: owner.token })).status, 200);
 });
+
+test('a profile update changes only the fields it sends', async () => {
+  const me = await app.signUp('partial');
+  const save = (body) => app.request('PUT', '/api/profile/update', { token: me.token, body });
+  const load = async () => (await app.request('GET', `/api/profile/${me.id}`, { token: me.token })).body;
+
+  await save({ bio: 'Maker of things', website: 'https://example.com', is_profile_public: false });
+  assert.equal((await save({ location: 'Cluj' })).status, 200);
+  const kept = await load();
+  assert.equal(kept.bio, 'Maker of things');
+  assert.equal(kept.website, 'https://example.com');
+  assert.equal(kept.location, 'Cluj');
+  assert.equal(kept.is_profile_public, 0);
+
+  // An empty value still clears a field, and an empty update changes nothing.
+  assert.equal((await save({ bio: '' })).status, 200);
+  assert.equal((await save({})).status, 200);
+  const cleared = await load();
+  assert.equal(cleared.bio, null);
+  assert.equal(cleared.location, 'Cluj');
+});
