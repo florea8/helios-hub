@@ -3,6 +3,14 @@ const { getIO } = require('../socket');
 const notificationsController = require('./notifications');
 const { removePost } = require('./posts');
 
+// Takes someone out of a room's live channels. Whoever is in the room's call drops them too: the call runs
+// directly between browsers, so the others hanging up is what actually cuts the audio.
+const cutOff = (roomId, userId) => {
+  const io = getIO();
+  io.to(`voice_${roomId}`).emit('voice-user-left', { userId: Number(userId) });
+  io.in(`user-${userId}`).socketsLeave([`room_${roomId}`, `voice_${roomId}`]);
+};
+
 // CREATE ROOM
 exports.createRoom = async (req, res) => {
   const { postId, name } = req.body;
@@ -207,7 +215,7 @@ exports.leaveRoom = async (req, res) => {
     // Leave room
     const stmt = db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?');
     stmt.run(id, userId);
-    getIO().in(`user-${userId}`).socketsLeave([`room_${id}`, `voice_${id}`]);
+    cutOff(id, userId);
 
     res.json({ message: 'Left room successfully' });
   } catch (err) {
@@ -495,7 +503,7 @@ exports.removeMember = async (req, res) => {
     // Their open pages stop getting the room's messages and voice, and are told why.
     try {
       const io = getIO();
-      io.in(`user-${memberId}`).socketsLeave([`room_${id}`, `voice_${id}`]);
+      cutOff(id, memberId);
       io.to(`user-${memberId}`).emit('removed-from-room', {
         roomId: Number(id)
       });

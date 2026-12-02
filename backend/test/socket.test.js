@@ -105,3 +105,46 @@ test('voice signals pass only between people in the same call', async () => {
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.deepEqual(from, [member.id]);
 });
+
+// Whoever stops being in a call must drop off the others' screens and connections,
+// even when their page never says goodbye.
+const inCall = async () => {
+  const owner = await app.signUp('host');
+  const member = await app.signUp('caller');
+  const { roomId } = await app.openRoom(owner);
+  await app.request('POST', `/api/rooms/${roomId}/join`, { token: member.token });
+  const [ownerSocket, memberSocket] = [await connect(owner), await connect(member)];
+  const joined = next(ownerSocket, 'voice-user-joined');
+  ownerSocket.emit('voice-join-room', { roomId });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  memberSocket.emit('voice-join-room', { roomId });
+  await joined;
+  return { owner, member, roomId, ownerSocket, memberSocket };
+};
+
+test('a caller whose connection drops is announced as gone', async () => {
+  const { member, ownerSocket, memberSocket } = await inCall();
+  const left = next(ownerSocket, 'voice-user-left');
+  memberSocket.close();
+  assert.equal((await left).userId, member.id);
+});
+
+test('a caller removed from the room is announced as gone and cannot signal', async () => {
+  const { owner, member, roomId, ownerSocket, memberSocket } = await inCall();
+  const left = next(ownerSocket, 'voice-user-left');
+  await app.request('DELETE', `/api/rooms/${roomId}/members/${member.id}`, { token: owner.token });
+  assert.equal((await left).userId, member.id);
+
+  const signals = [];
+  ownerSocket.on('voice-signal', (data) => signals.push(data));
+  memberSocket.emit('voice-signal', { roomId, targetUserId: owner.id, signal: 'still here' });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.deepEqual(signals, []);
+});
+
+test('a caller who leaves the room is announced as gone', async () => {
+  const { member, roomId, ownerSocket } = await inCall();
+  const left = next(ownerSocket, 'voice-user-left');
+  await app.request('POST', `/api/rooms/${roomId}/leave`, { token: member.token });
+  assert.equal((await left).userId, member.id);
+});

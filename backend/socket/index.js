@@ -173,6 +173,13 @@ function initializeSocket(server) {
       });
     });
 
+    // A page that closes or loses its connection never says it left the call, so the server does.
+    socket.on('disconnecting', () => {
+      for (const room of socket.rooms) {
+        if (room.startsWith('voice_')) socket.to(room).emit('voice-user-left', { userId });
+      }
+    });
+
     // Handle disconnect
     socket.on('disconnect', () => {
       
