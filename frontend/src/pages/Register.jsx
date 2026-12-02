@@ -85,11 +85,11 @@ export default function Register() {
           <span className="label">Password</span>
           <PasswordInput
             autoComplete="new-password"
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            minLength={6}
-            maxLength={100}
+            minLength={8}
+            maxLength={72}
             required
           />
         </label>

@@ -46,11 +46,11 @@ const ChangePassword = ({ onDone }) => {
         <span className="label">New password</span>
         <PasswordInput
           autoComplete="new-password"
-          placeholder="At least 6 characters"
+          placeholder="At least 8 characters"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          minLength={6}
-          maxLength={100}
+          minLength={8}
+          maxLength={72}
           required
         />
         <span className="field-hint">You will be signed out on your other devices.</span>

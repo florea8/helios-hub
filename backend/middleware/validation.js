@@ -25,10 +25,15 @@ const profileLink = Joi.string()
   .allow('', null)
   .messages({ 'string.uri': 'Links must start with http:// or https://', 'string.uriCustomScheme': 'Links must start with http:// or https://' });
 
-const newPassword = Joi.string().min(6).max(100).required().messages({
-  'string.min': 'A password needs at least 6 characters.',
-  'string.max': 'A password can have at most 100 characters.'
-});
+// bcrypt only checks the first 72 bytes of a password and ignores the rest, so longer ones are refused.
+const newPassword = Joi.string()
+  .min(8)
+  .required()
+  .custom((value, helpers) => (Buffer.byteLength(value) > 72 ? helpers.error('password.long') : value))
+  .messages({
+    'string.min': 'A password needs at least 8 characters.',
+    'password.long': 'A password can have at most 72 characters (fewer with accented letters or emoji).'
+  });
 
 // Validation schemas
 const schemas = {

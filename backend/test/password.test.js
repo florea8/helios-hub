@@ -39,6 +39,19 @@ test('changing the password needs the current one and a valid new one', async ()
   assert.equal((await signIn(me, 'sunrise1')).status, 200);
 });
 
+test('a new password has 8 characters to 72 bytes, the most bcrypt checks', async () => {
+  const me = await app.signUp('lengths');
+  assert.equal((await change(me.token, 'sunrise1', 'seven77')).status, 400);
+  assert.equal((await change(me.token, 'sunrise1', 'a'.repeat(73))).status, 400);
+  // 37 letters, but 74 bytes: anything past byte 72 would be ignored.
+  assert.equal((await change(me.token, 'sunrise1', 'ă'.repeat(37))).status, 400);
+
+  const longest = 'b'.repeat(72);
+  assert.equal((await change(me.token, 'sunrise1', longest)).status, 200);
+  assert.equal((await signIn(me, longest)).status, 200);
+  assert.equal((await signIn(me, longest.slice(0, 71))).status, 401);
+});
+
 test('only the new password works afterwards, and only that account changes', async () => {
   const me = await app.signUp('changer');
   const other = await app.signUp('bystander');

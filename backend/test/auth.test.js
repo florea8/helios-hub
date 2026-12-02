@@ -34,6 +34,14 @@ test('emails and usernames do not depend on capital letters', async () => {
   assert.equal(login.body.user.username, 'Casey');
 });
 
+test('registration needs a password of 8 characters to 72 bytes', async () => {
+  const register = (username, password) =>
+    app.request('POST', '/api/auth/register', { body: { username, email: `${username}@example.com`, password } });
+  assert.equal((await register('sevenchars', 'seven77')).status, 400);
+  assert.equal((await register('toolong', 'c'.repeat(73))).status, 400);
+  assert.equal((await register('eightchars', 'eight888')).status, 201);
+});
+
 test('a wrong password is refused', async () => {
   const person = await app.signUp('wrong');
   const { status } = await app.request('POST', '/api/auth/login', {
