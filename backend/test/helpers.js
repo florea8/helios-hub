@@ -4,8 +4,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 // Starts the real server on a free port, with its own empty database and upload folder,
-// so every test file runs against a fresh app and leaves nothing behind.
-async function startServer() {
+// so every test file runs against a fresh app and leaves nothing behind. env overrides any setting.
+async function startServer(env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'helios-test-'));
   const child = spawn(process.execPath, ['server.js'], {
     cwd: path.join(__dirname, '..'),
@@ -15,13 +15,14 @@ async function startServer() {
       NODE_ENV: 'test',
       DATABASE_URL: path.join(dir, 'test.sqlite'),
       UPLOAD_DIR: path.join(dir, 'uploads'),
-      JWT_SECRET: 'test-only-secret',
+      JWT_SECRET: 'test-only-secret-not-used-anywhere-else',
       // An empty key keeps the assistant on its built-in answers instead of calling the AI service.
       GROQ_API_KEY: '',
       // Values set here win over backend/.env, so a low local limit cannot fail the tests.
       RATE_LIMIT_MAX_REQUESTS: '10000',
       RATE_LIMIT_MESSAGE_MAX: '10000',
       RATE_LIMIT_AUTH_MAX: '10000',
+      ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -35,7 +36,10 @@ async function startServer() {
       const match = output.match(/Backend running on (http:\/\/localhost:\d+)/);
       if (match) resolve(match[1]);
     });
-    child.on('exit', (code) => reject(new Error(`Server exited with code ${code}\n${errors}`)));
+    child.on('exit', (code) => {
+      fs.rmSync(dir, { recursive: true, force: true });
+      reject(new Error(`Server exited with code ${code}\n${errors}`));
+    });
   });
 
   const request = async (method, url, { token, body, form } = {}) => {

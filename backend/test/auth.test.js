@@ -35,6 +35,16 @@ test('registration checks its input', async () => {
   assert.equal(status, 400);
 });
 
+test('the server will not start with a weak or published secret', async () => {
+  // Anyone who knows the secret can sign in as anyone, so a guessable one is refused everywhere.
+  const published = 'your-super-secret-jwt-key-change-this-in-production';
+  for (const JWT_SECRET of ['', 'short-secret', published]) {
+    await assert.rejects(startServer({ JWT_SECRET }), /JWT_SECRET/);
+  }
+  const strong = await startServer({ JWT_SECRET: 'a'.repeat(32), NODE_ENV: 'production' });
+  await strong.stop();
+});
+
 test('signed-in routes need a valid token', async () => {
   assert.equal((await app.request('GET', '/api/posts')).status, 401);
   assert.equal((await app.request('GET', '/api/posts', { token: 'forged.token.value' })).status, 401);

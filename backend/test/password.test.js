@@ -89,7 +89,7 @@ test('live connections of older sessions close and cannot come back', async () =
 
 test('a session from before token versions existed works until the password changes', async () => {
   const me = await app.signUp('early');
-  const old = jwt.sign({ id: me.id, role: 'NORMAL' }, 'test-only-secret', { expiresIn: '7d' });
+  const old = jwt.sign({ id: me.id, role: 'NORMAL' }, 'test-only-secret-not-used-anywhere-else', { expiresIn: '7d' });
   assert.equal(await profileStatus(old), 200);
   await change(me.token, 'sunrise1', 'moonrise2');
   assert.equal(await profileStatus(old), 401);
