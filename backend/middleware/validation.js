@@ -42,13 +42,13 @@ const schemas = {
       .messages({
         'string.pattern.base': 'Username can only contain letters, numbers, underscores, dots and hyphens'
       }),
-    email: Joi.string().email().required(),
+    email: Joi.string().trim().lowercase().email().required(),
     password: newPassword,
     interests: Joi.array().items(Joi.number().integer().positive()).max(8).unique().default([])
   }),
 
   login: Joi.object({
-    email: Joi.string().email().required(),
+    email: Joi.string().trim().lowercase().email().required(),
     password: Joi.string().required()
   }),
 

@@ -35,7 +35,7 @@ exports.register = asyncHandler(async (req, res) => {
 exports.login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
-  const stmt = db.prepare('SELECT * FROM users WHERE email = ?');
+  const stmt = db.prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE');
   const user = stmt.get(email);
 
   if (!user) {

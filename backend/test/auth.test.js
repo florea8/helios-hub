@@ -20,6 +20,20 @@ test('the same email cannot register twice', async () => {
   assert.equal(again.status, 409);
 });
 
+test('emails and usernames do not depend on capital letters', async () => {
+  const register = (username, email) =>
+    app.request('POST', '/api/auth/register', { body: { username, email, password: 'sunrise1' } });
+  assert.equal((await register('Casey', 'Casey@Example.com')).status, 201);
+
+  assert.equal((await register('casey2', 'CASEY@example.COM')).status, 409);
+  assert.equal((await register('CASEY', 'someone@example.com')).status, 409);
+
+  const login = await app.request('POST', '/api/auth/login', { body: { email: ' casey@EXAMPLE.com ', password: 'sunrise1' } });
+  assert.equal(login.status, 200);
+  assert.equal(login.body.user.email, 'casey@example.com');
+  assert.equal(login.body.user.username, 'Casey');
+});
+
 test('a wrong password is refused', async () => {
   const person = await app.signUp('wrong');
   const { status } = await app.request('POST', '/api/auth/login', {
