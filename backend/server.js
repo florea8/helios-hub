@@ -26,6 +26,19 @@ const notificationsRoutes = require('./routes/notifications_routes');
 
 const app = express();
 
+// The API only answers with data and files, never pages, so browsers may not run, frame or guess the type
+// of anything it sends. That also covers uploaded pictures opened directly.
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'Referrer-Policy': 'no-referrer',
+  });
+  next();
+});
+
 // Behind a hosting proxy the visitor's address is in X-Forwarded-For. Trusting that one hop lets the
 // rate limiter tell visitors apart; without it everyone shares the proxy's address and one limit.
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);

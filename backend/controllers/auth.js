@@ -21,7 +21,7 @@ exports.register = asyncHandler(async (req, res) => {
       setInterests(lastInsertRowid, interests);
     })();
 
-    logger.info('User registered successfully', { email, username });
+    logger.info('User registered', { username });
     res.status(201).json({ message: 'User created' });
   } catch (err) {
     if (err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
@@ -50,7 +50,7 @@ exports.login = asyncHandler(async (req, res) => {
 
   const token = signToken(user);
 
-  logger.info('User logged in successfully', { userId: user.id, email });
+  logger.info('User logged in', { userId: user.id });
 
   res.json({
     token,

@@ -102,6 +102,25 @@ test('one address can only create a few accounts in a row', async () => {
   }
 });
 
+test('responses carry security headers and do not name the framework', async () => {
+  const me = await app.signUp('headers');
+  const pixel =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  const post = await app.request('POST', '/api/posts', {
+    token: me.token,
+    body: { title: 'With a picture', description: 'Checking the headers on uploads.', image: pixel },
+  });
+  const picture = (await app.request('GET', `/api/posts/${post.body.postId}`, { token: me.token })).body.image;
+
+  for (const url of ['/api/tags', '/api/nothing-here', `/${picture}`]) {
+    const res = await fetch(app.base + url);
+    assert.equal(res.headers.get('x-powered-by'), null, url);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff', url);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY', url);
+    assert.match(res.headers.get('content-security-policy') || '', /default-src 'none'/, url);
+  }
+});
+
 test('signed-in routes need a valid token', async () => {
   assert.equal((await app.request('GET', '/api/posts')).status, 401);
   assert.equal((await app.request('GET', '/api/posts', { token: 'forged.token.value' })).status, 401);
