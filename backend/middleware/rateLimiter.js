@@ -26,6 +26,28 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Wrong passwords for one account, from any address. The per-address limit above cannot stop guesses
+// spread over many addresses. The cost: someone who knows an email can lock that account for 15 minutes.
+const loginAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_LOGIN_ACCOUNT_MAX) || 10,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => String(req.body?.email || '').trim().toLowerCase(),
+  message: 'Too many wrong passwords for this account. Try again in 15 minutes.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// New accounts from one address; refused forms do not count.
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_REGISTER_MAX) || 5,
+  skipFailedRequests: true,
+  message: 'Too many new accounts from this address. Try again in an hour.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Rate limiter for post creation
 const createLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
@@ -47,6 +69,8 @@ const messageLimiter = rateLimit({
 module.exports = {
   apiLimiter,
   authLimiter,
+  loginAccountLimiter,
+  registerLimiter,
   createLimiter,
   messageLimiter
 };

@@ -45,6 +45,41 @@ test('the server will not start with a weak or published secret', async () => {
   await strong.stop();
 });
 
+test('wrong passwords for one account are limited, wherever they come from', async () => {
+  // The per-address limit stays high here, so only the per-account one can stop these.
+  const limited = await startServer({ RATE_LIMIT_LOGIN_ACCOUNT_MAX: '3' });
+  try {
+    const target = await limited.signUp('target');
+    const other = await limited.signUp('other');
+    const login = (username, password) =>
+      limited.request('POST', '/api/auth/login', { body: { email: `${username}@example.com`, password } });
+
+    for (let i = 0; i < 3; i++) assert.equal((await login(target.username, 'wrong-' + i)).status, 401);
+    // The same address in capitals is the same account.
+    assert.equal((await login(target.username.toUpperCase(), 'wrong-again')).status, 429);
+    assert.equal((await login(target.username, 'sunrise1')).status, 429);
+    assert.equal((await login(other.username, 'sunrise1')).status, 200);
+  } finally {
+    await limited.stop();
+  }
+});
+
+test('one address can only create a few accounts in a row', async () => {
+  const limited = await startServer({ RATE_LIMIT_REGISTER_MAX: '2' });
+  try {
+    const register = (username, email = `${username}@example.com`) =>
+      limited.request('POST', '/api/auth/register', { body: { username, email, password: 'sunrise1' } });
+
+    // A refused form does not use up an attempt.
+    assert.equal((await register('bad name')).status, 400);
+    assert.equal((await register('first')).status, 201);
+    assert.equal((await register('second')).status, 201);
+    assert.equal((await register('third')).status, 429);
+  } finally {
+    await limited.stop();
+  }
+});
+
 test('signed-in routes need a valid token', async () => {
   assert.equal((await app.request('GET', '/api/posts')).status, 401);
   assert.equal((await app.request('GET', '/api/posts', { token: 'forged.token.value' })).status, 401);

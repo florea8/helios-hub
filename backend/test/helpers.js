@@ -22,6 +22,8 @@ async function startServer(env = {}) {
       RATE_LIMIT_MAX_REQUESTS: '10000',
       RATE_LIMIT_MESSAGE_MAX: '10000',
       RATE_LIMIT_AUTH_MAX: '10000',
+      RATE_LIMIT_LOGIN_ACCOUNT_MAX: '10000',
+      RATE_LIMIT_REGISTER_MAX: '10000',
       ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
