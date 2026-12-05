@@ -64,6 +64,19 @@ function initializeSocket(server) {
         }
       });
 
+    // Tells a friend that this person started or stopped writing to them. It fires often, so anything
+    // that is not for a friend is dropped without an answer.
+    on('typing', (data) => {
+      const recipientId = Number(data.recipientId);
+      if (!Number.isInteger(recipientId) || recipientId === userId) return;
+      const friends = db.prepare(`
+        SELECT 1 FROM friends
+        WHERE ((user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)) AND status = 'ACCEPTED'
+      `).get(userId, recipientId, recipientId, userId);
+      if (!friends) return;
+      io.to(`user-${recipientId}`).emit('typing', { userId, typing: data.typing === true });
+    });
+
     // Handle sending direct messages
     on('send_message', async (data) => {
       const recipientId = Number(data.recipientId);

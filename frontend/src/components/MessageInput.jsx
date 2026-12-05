@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 
 const MessageInput = ({ 
   onSend, 
+  onChange = null, // told the draft text on every change
   placeholder = 'Type a message...', 
   disabled = false,
   maxLength = 1000 
@@ -40,7 +41,10 @@ const MessageInput = ({
       <textarea
         ref={textareaRef}
         value={message}
-        onChange={(e) => setMessage(e.target.value)}
+        onChange={(e) => {
+          setMessage(e.target.value);
+          onChange?.(e.target.value);
+        }}
         onKeyPress={handleKeyPress}
         placeholder={placeholder}
         disabled={disabled}

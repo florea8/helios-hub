@@ -68,6 +68,12 @@
   background: var(--blue);
 }
 
+.chat-typing {
+  align-self: flex-start;
+  color: var(--muted);
+  animation: land 0.25s var(--spring) both;
+}
+
 .chat-input-area {
   display: flex;
   border-top: var(--line);

@@ -39,6 +39,7 @@ const befriend = async (from, to) => {
 const trap = { toString: 1, valueOf: 1 };
 const everyField = { recipientId: trap, content: 'hi', roomId: trap, targetUserId: trap };
 const events = [
+  'typing',
   'send_message',
   'join-room',
   'leave-room',
@@ -80,6 +81,29 @@ test('a direct message reaches a friend, and nobody else', async () => {
 
   const { body } = await app.request('GET', `/api/direct-messages/${ben.id}`, { token: ana.token });
   assert.deepEqual(body.map((row) => row.content), ['hello']);
+});
+
+test('typing reaches a friend, and nobody else', async () => {
+  const ana = await app.signUp('ana');
+  const ben = await app.signUp('ben');
+  const stranger = await app.signUp('stranger');
+  await befriend(ana, ben);
+  const [anaSocket, benSocket, strangerSocket] = [await connect(ana), await connect(ben), await connect(stranger)];
+
+  let leaked = false;
+  benSocket.on('typing', (data) => {
+    if (data.userId === stranger.id) leaked = true;
+  });
+  strangerSocket.emit('typing', { recipientId: ben.id, typing: true });
+
+  const started = next(benSocket, 'typing');
+  anaSocket.emit('typing', { recipientId: ben.id, typing: true });
+  assert.deepEqual(await started, { userId: ana.id, typing: true });
+
+  const stopped = next(benSocket, 'typing');
+  anaSocket.emit('typing', { recipientId: ben.id, typing: 'yes' }); // anything but true means stopped
+  assert.deepEqual(await stopped, { userId: ana.id, typing: false });
+  assert.equal(leaked, false);
 });
 
 test('voice signals pass only between people in the same call', async () => {
