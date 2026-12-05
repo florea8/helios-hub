@@ -42,6 +42,25 @@ test('only the author can edit a post, and an edit changes only what is sent', a
   assert.equal(body.description, 'Anyone preparing for the algorithms exam?');
 });
 
+test('only the author can mark a post solved and open it again', async () => {
+  const postId = await publish();
+  const statusOf = async () => (await app.request('GET', `/api/posts/${postId}`, { token: reader.token })).body.status;
+  assert.equal(await statusOf(), 'OPEN');
+
+  const stranger = await app.request('PUT', `/api/posts/${postId}`, { token: reader.token, body: { status: 'CLOSED' } });
+  assert.equal(stranger.status, 403);
+  const unknown = await app.request('PUT', `/api/posts/${postId}`, { token: author.token, body: { status: 'SOLVED' } });
+  assert.equal(unknown.status, 400);
+
+  await app.request('PUT', `/api/posts/${postId}`, { token: author.token, body: { status: 'CLOSED' } });
+  assert.equal(await statusOf(), 'CLOSED');
+  const { body } = await app.request('GET', `/api/posts?author=${author.id}`, { token: reader.token });
+  assert.equal(body.posts.find((post) => post.id === postId).status, 'CLOSED');
+
+  await app.request('PUT', `/api/posts/${postId}`, { token: author.token, body: { status: 'OPEN' } });
+  assert.equal(await statusOf(), 'OPEN');
+});
+
 test('only the author can delete a post', async () => {
   const postId = await publish();
   assert.equal((await app.request('DELETE', `/api/posts/${postId}`, { token: reader.token })).status, 403);

@@ -17,6 +17,9 @@ const PostCard = ({ post, onLike = null, onChange, onDelete, openReplies = false
   const [form, setForm] = useState(null); // the edit form, null while closed
   const [error, setError] = useState('');
   const mine = user?.id === post.user_id;
+  // A regular post asks something; its author closes it once it has an answer.
+  const question = post.post_type !== 'room';
+  const solved = question && post.status === 'CLOSED';
 
   const save = async (e) => {
     e.preventDefault();
@@ -26,6 +29,17 @@ const PostCard = ({ post, onLike = null, onChange, onDelete, openReplies = false
       setForm(null);
     } catch (err) {
       setError(errorMessage(err, 'Could not save the post.'));
+    }
+  };
+
+  const markSolved = async (next) => {
+    const status = next ? 'CLOSED' : 'OPEN';
+    setError('');
+    try {
+      await api.put(`/api/posts/${post.id}`, { status });
+      onChange({ ...post, status });
+    } catch (err) {
+      setError(errorMessage(err, 'Could not update the post.'));
     }
   };
 
@@ -55,6 +69,7 @@ const PostCard = ({ post, onLike = null, onChange, onDelete, openReplies = false
             {formatDate(post.created_at)}
           </Link>
         </p>
+        {solved && <span className="post-solved label">Solved</span>}
         {post.title && <h3>{post.title}</h3>}
         <p>{post.description}</p>
         {post.image && <img src={fileUrl(post.image)} alt="" />}
@@ -90,6 +105,11 @@ const PostCard = ({ post, onLike = null, onChange, onDelete, openReplies = false
           )}
           {mine && (
             <span className="post-own">
+              {question && (
+                <button type="button" className="link" onClick={() => markSolved(!solved)}>
+                  {solved ? 'Reopen' : 'Mark solved'}
+                </button>
+              )}
               <button
                 type="button"
                 className="link"

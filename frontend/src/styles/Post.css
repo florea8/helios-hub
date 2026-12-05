@@ -42,6 +42,13 @@
   border: var(--line);
 }
 
+.post .post-solved {
+  padding: 3px 8px;
+  color: var(--on-color);
+  background: var(--mint);
+  border: var(--line);
+}
+
 .post-tags,
 .post-actions {
   display: flex;
