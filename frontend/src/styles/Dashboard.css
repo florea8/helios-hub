@@ -131,6 +131,12 @@
   background: var(--yellow);
 }
 
+.dash-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .dash-filters {
   display: flex;
   flex-direction: column;

@@ -64,6 +64,8 @@ exports.getPosts = async (req, res) => {
   const search = String(req.query.q || '').trim();
   const mine = req.query.feed === 'mine';
   const kind = ['standard', 'room'].includes(req.query.type) ? req.query.type : null;
+  // solved=1 lists questions their authors closed, solved=0 the ones still waiting; rooms are neither.
+  const solved = ['0', '1'].includes(req.query.solved) ? req.query.solved === '1' : null;
 
   // A page is at most 50 posts, so one request cannot ask for the whole table.
   const limitNum = Math.min(parseInt(limit) || 10, 50);
@@ -83,6 +85,9 @@ exports.getPosts = async (req, res) => {
   if (kind) {
     conditions.push("COALESCE(p.post_type, 'standard') = ?");
     filter.push(kind);
+  }
+  if (solved !== null) {
+    conditions.push("COALESCE(p.post_type, 'standard') = 'standard'", solved ? "p.status = 'CLOSED'" : "COALESCE(p.status, 'OPEN') != 'CLOSED'");
   }
   if (mine) {
     conditions.push(

@@ -24,9 +24,10 @@ const EMPTY_DRAFT = { title: '', description: '', image: null, tags: [] };
 const MAX_TAGS = 3;
 
 // The server does the filtering, so older posts are found too.
-const feedUrl = (offset, { view, tagId, query }) =>
+const feedUrl = (offset, { view, tagId, query, unsolved }) =>
   `/api/posts?limit=${PAGE_SIZE}&offset=${offset}` +
   (view === 'mine' ? '&feed=mine' : '') +
+  (unsolved ? '&solved=0' : '') +
   (tagId ? `&tag=${tagId}` : '') +
   (query ? `&q=${encodeURIComponent(query)}` : '');
 
@@ -55,6 +56,7 @@ const Dashboard = () => {
   // People who picked interests start on their own feed.
   const [view, setView] = useState(() => (user.interests?.length ? 'mine' : 'all'));
   const [search, setSearch] = useState('');
+  const [unsolved, setUnsolved] = useState(false); // only questions still waiting for an answer
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
@@ -65,8 +67,8 @@ const Dashboard = () => {
   const { markMessagesAsRead, setActiveChat } = useNotifications();
   const query = useDebounce(search, 300).trim();
   // The feed shown belongs to one filter; while the next one loads, show the skeleton.
-  const filters = { view, tagId, query };
-  const feedKey = `${view}|${tagId}|${query}`;
+  const filters = { view, tagId, query, unsolved };
+  const feedKey = `${view}|${tagId}|${query}|${unsolved}`;
   const loading = feed.key !== feedKey;
   const posts = feed.posts;
   const setPosts = (update) => setFeed((prev) => ({ ...prev, posts: update(prev.posts) }));
@@ -74,9 +76,9 @@ const Dashboard = () => {
   const reloadFeed = useCallback(
     () =>
       api
-        .get(feedUrl(0, { view, tagId, query }))
-        .then(({ data }) => setFeed({ key: `${view}|${tagId}|${query}`, posts: data.posts, hasMore: data.hasMore })),
-    [view, tagId, query]
+        .get(feedUrl(0, { view, tagId, query, unsolved }))
+        .then(({ data }) => setFeed({ key: `${view}|${tagId}|${query}|${unsolved}`, posts: data.posts, hasMore: data.hasMore })),
+    [view, tagId, query, unsolved]
   );
 
   useEffect(() => {
@@ -91,13 +93,13 @@ const Dashboard = () => {
   useEffect(() => {
     let stale = false;
     api
-      .get(feedUrl(0, { view, tagId, query }))
-      .then(({ data }) => !stale && setFeed({ key: `${view}|${tagId}|${query}`, posts: data.posts, hasMore: data.hasMore }))
+      .get(feedUrl(0, { view, tagId, query, unsolved }))
+      .then(({ data }) => !stale && setFeed({ key: `${view}|${tagId}|${query}|${unsolved}`, posts: data.posts, hasMore: data.hasMore }))
       .catch((err) => setError(errorMessage(err, 'Could not load the feed.')));
     return () => {
       stale = true;
     };
-  }, [view, tagId, query]);
+  }, [view, tagId, query, unsolved]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -279,14 +281,21 @@ const Dashboard = () => {
           )}
 
           <div className="dash-filters">
-            <nav className="dash-view" aria-label="Which posts">
-              <button type="button" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>
-                For you
-              </button>
-              <button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>
-                Everything
-              </button>
-            </nav>
+            <div className="dash-filter-row">
+              <nav className="dash-view" aria-label="Which posts">
+                <button type="button" aria-pressed={view === 'mine'} onClick={() => setView('mine')}>
+                  For you
+                </button>
+                <button type="button" aria-pressed={view === 'all'} onClick={() => setView('all')}>
+                  Everything
+                </button>
+              </nav>
+              <div className="dash-view">
+                <button type="button" aria-pressed={unsolved} onClick={() => setUnsolved(!unsolved)}>
+                  Unsolved only
+                </button>
+              </div>
+            </div>
             <input
               className="field-input"
               type="search"
@@ -331,7 +340,7 @@ const Dashboard = () => {
               ))}
             </div>
           ) : (
-            <FeedEmpty view={view} filtered={Boolean(query || tagId)} hasInterests={user.interests?.length > 0} />
+            <FeedEmpty view={view} filtered={Boolean(query || tagId || unsolved)} hasInterests={user.interests?.length > 0} />
           )}
 
           {feed.hasMore && !loading && (

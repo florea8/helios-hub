@@ -61,6 +61,26 @@ test('only the author can mark a post solved and open it again', async () => {
   assert.equal(await statusOf(), 'OPEN');
 });
 
+test('the feed can list only unsolved or only solved questions, leaving rooms out', async () => {
+  const asker = await app.signUp('asker');
+  const post = async (title, fields = {}) =>
+    (await app.request('POST', '/api/posts', {
+      token: asker.token,
+      body: { title, description: 'A question that needs an answer.', ...fields },
+    })).body.postId;
+  const waiting = await post('Still waiting');
+  const answered = await post('Got an answer');
+  await post('A room', { post_type: 'room' });
+  await app.request('PUT', `/api/posts/${answered}`, { token: asker.token, body: { status: 'CLOSED' } });
+
+  const ids = async (query) =>
+    (await app.request('GET', `/api/posts?author=${asker.id}${query}`, { token: reader.token })).body.posts.map((p) => p.id);
+  assert.deepEqual(await ids('&solved=0'), [waiting]);
+  assert.deepEqual(await ids('&solved=1'), [answered]);
+  assert.equal((await ids('')).length, 3);
+  assert.equal((await ids('&solved=maybe')).length, 3);
+});
+
 test('only the author can delete a post', async () => {
   const postId = await publish();
   assert.equal((await app.request('DELETE', `/api/posts/${postId}`, { token: reader.token })).status, 403);
