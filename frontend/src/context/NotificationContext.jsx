@@ -99,7 +99,8 @@ export const NotificationProvider = ({ children }) => {
     };
 
     const handleNewMessage = (message) => {
-      if (message.sender_id === activeChat.current) return;
+      // A message this person sent from another tab is not news to them.
+      if (message.sender_id === user?.id || message.sender_id === activeChat.current) return;
       setUnreadMessages(prev => ({
         ...prev,
         [message.sender_id]: (prev[message.sender_id] || 0) + 1
@@ -119,7 +120,7 @@ export const NotificationProvider = ({ children }) => {
       socket.off('new_notification', handleNewNotification);
       socket.off('receive_message', handleNewMessage);
     };
-  }, [getSocket, connected, addNotification, fetchNotifications]);
+  }, [getSocket, connected, addNotification, fetchNotifications, user?.id]);
 
   const markMessagesAsRead = useCallback((friendId) => {
     setUnreadMessages(prev => {

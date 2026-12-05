@@ -83,13 +83,15 @@ export default function Friends() {
     const socket = getSocket();
     if (!socket || !chatFriend) return;
     const onMessage = (message) => {
-      if (message.sender_id !== chatFriend.id) return;
-      setMessages((prev) => [...prev, { ...message, isOwn: false }]);
-      markMessagesAsRead(chatFriend.id);
+      // Their messages, and ones this person sent them from another tab.
+      const isOwn = message.sender_id === user?.id;
+      if ((isOwn ? message.receiver_id : message.sender_id) !== chatFriend.id) return;
+      setMessages((prev) => [...prev, { ...message, isOwn }]);
+      if (!isOwn) markMessagesAsRead(chatFriend.id);
     };
     socket.on('receive_message', onMessage);
     return () => socket.off('receive_message', onMessage);
-  }, [getSocket, chatFriend, markMessagesAsRead]);
+  }, [getSocket, chatFriend, user, markMessagesAsRead]);
 
   useEffect(() => {
     setActiveChat(chatFriend?.id ?? null);

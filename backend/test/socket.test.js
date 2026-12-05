@@ -83,6 +83,26 @@ test('a direct message reaches a friend, and nobody else', async () => {
   assert.deepEqual(body.map((row) => row.content), ['hello']);
 });
 
+test("a direct message also reaches the sender's other tabs, but not the one that sent it", async () => {
+  const ana = await app.signUp('ana');
+  const ben = await app.signUp('ben');
+  await befriend(ana, ben);
+  const [sending, otherTab] = [await connect(ana), await connect(ana)];
+  await connect(ben);
+
+  let echoed = false;
+  sending.on('receive_message', () => (echoed = true));
+  const arrived = next(otherTab, 'receive_message');
+  sending.emit('send_message', { recipientId: ben.id, content: 'from my laptop' });
+  const message = await arrived;
+  assert.equal(message.content, 'from my laptop');
+  assert.equal(message.sender_id, ana.id);
+  assert.equal(message.receiver_id, ben.id);
+
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(echoed, false);
+});
+
 test('typing reaches a friend, and nobody else', async () => {
   const ana = await app.signUp('ana');
   const ben = await app.signUp('ben');

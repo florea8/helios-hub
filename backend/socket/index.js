@@ -118,6 +118,8 @@ function initializeSocket(server) {
 
         // Every tab the recipient has open gets it; the message waits in the database otherwise.
         io.to(`user-${recipientId}`).emit('receive_message', message);
+        // The sender's other tabs and devices show it too; the tab that sent it already does.
+        socket.to(`user-${userId}`).emit('receive_message', message);
 
 
       } catch (error) {
