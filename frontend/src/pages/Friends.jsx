@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { useDebounce } from '../hooks/useDebounce';
+import { useDirectChat } from '../hooks/useDirectChat';
 import Layout from '../components/Layout';
 import UserListItem from '../components/UserListItem';
 import ChatWindow from '../components/ChatWindow';
@@ -29,17 +30,15 @@ export default function Friends() {
   const [results, setResults] = useState([]);
   const [suggestions, setSuggestions] = useState(null); // null until first loaded
   const [searching, setSearching] = useState(false);
-  const [chatFriend, setChatFriend] = useState(null);
-  const [messages, setMessages] = useState([]);
   const [error, setError] = useState('');
   const { user } = useAuth();
-  const { getSocket, isUserOnline, lastSeenOf, sendMessage } = useSocket();
-  const { unreadMessages, pendingFriendRequests, markMessagesAsRead, setActiveChat, decrementFriendRequests } =
-    useNotifications();
+  const { isUserOnline, lastSeenOf } = useSocket();
+  const { unreadMessages, pendingFriendRequests, decrementFriendRequests } = useNotifications();
   const [params, setParams] = useSearchParams();
   const withId = Number(params.get('with')) || null;
   const search = useDebounce(query.trim(), 300);
   const fail = useCallback((fallback) => (err) => setError(errorMessage(err, fallback)), []);
+  const chat = useDirectChat(fail('Could not load the conversation.'));
 
   const loadFriends = useCallback(
     () =>
@@ -79,51 +78,15 @@ export default function Friends() {
     };
   }, [search, fail]);
 
-  useEffect(() => {
-    const socket = getSocket();
-    if (!socket || !chatFriend) return;
-    const onMessage = (message) => {
-      // Their messages, and ones this person sent them from another tab.
-      const isOwn = message.sender_id === user?.id;
-      if ((isOwn ? message.receiver_id : message.sender_id) !== chatFriend.id) return;
-      setMessages((prev) => [...prev, { ...message, isOwn }]);
-      if (!isOwn) markMessagesAsRead(chatFriend.id);
-    };
-    socket.on('receive_message', onMessage);
-    return () => socket.off('receive_message', onMessage);
-  }, [getSocket, chatFriend, user, markMessagesAsRead]);
-
-  useEffect(() => {
-    setActiveChat(chatFriend?.id ?? null);
-    return () => setActiveChat(null);
-  }, [chatFriend, setActiveChat]);
-
   // Arriving from a message alert opens that conversation once the list is in.
   const fromAlert = withId && friends?.find((friend) => friend.id === withId);
   useEffect(() => {
     if (!fromAlert) return;
     setParams({}, { replace: true });
-    openChat(fromAlert);
-    // openChat changes every render; the alert only needs handling once.
+    chat.open(fromAlert);
+    // chat.open changes every render; the alert only needs handling once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromAlert]);
-
-  const openChat = async (friend) => {
-    setChatFriend(friend);
-    setMessages([]);
-    try {
-      const { data } = await api.get(`/api/direct-messages/${friend.id}`);
-      setMessages(data.map((msg) => ({ ...msg, isOwn: Number(msg.sender_id) === Number(user?.id) })));
-      markMessagesAsRead(friend.id);
-    } catch (err) {
-      fail('Could not load the conversation.')(err);
-    }
-  };
-
-  const sendChat = (content) => {
-    setMessages((prev) => [...prev, { id: `local-${Date.now()}`, content, isOwn: true }]);
-    sendMessage(chatFriend.id, content);
-  };
 
   const answer = async (request, accept) => {
     try {
@@ -150,10 +113,10 @@ export default function Friends() {
   };
 
   const unfriend = async () => {
-    if (!window.confirm(`Remove ${chatFriend.username} from your friends?`)) return;
+    if (!window.confirm(`Remove ${chat.friend.username} from your friends?`)) return;
     try {
-      await api.delete(`/api/friends/${chatFriend.id}`);
-      setChatFriend(null);
+      await api.delete(`/api/friends/${chat.friend.id}`);
+      chat.close();
       await loadFriends();
     } catch (err) {
       fail('Could not remove the friend.')(err);
@@ -196,8 +159,8 @@ export default function Friends() {
                     user={friend}
                     subtitle={isUserOnline(friend.id) ? 'online' : lastSeen(lastSeenOf(friend.id, friend.last_seen))}
                     isOnline={isUserOnline(friend.id)}
-                    isActive={chatFriend?.id === friend.id}
-                    onClick={() => openChat(friend)}
+                    isActive={chat.friend?.id === friend.id}
+                    onClick={() => chat.open(friend)}
                     actions={unreadMessages[friend.id] > 0 && <span className="badge">{unreadMessages[friend.id]}</span>}
                   />
                 ))
@@ -314,10 +277,10 @@ export default function Friends() {
         </aside>
 
         <main className="friends-chat">
-          {chatFriend ? (
+          {chat.friend ? (
             <>
               <div className="friends-chat-tools">
-                <Link to={`/profile/${chatFriend.id}`} className="link">
+                <Link to={`/profile/${chat.friend.id}`} className="link">
                   View profile
                 </Link>
                 <button type="button" className="link" onClick={unfriend}>
@@ -325,9 +288,9 @@ export default function Friends() {
                 </button>
               </div>
               <ChatWindow
-                recipient={{ ...chatFriend, isOnline: isUserOnline(chatFriend.id) }}
-                messages={messages}
-                onSendMessage={sendChat}
+                recipient={{ ...chat.friend, isOnline: isUserOnline(chat.friend.id) }}
+                messages={chat.messages}
+                onSendMessage={chat.send}
               />
             </>
           ) : (

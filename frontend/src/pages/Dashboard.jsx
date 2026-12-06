@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api, { errorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
-import { useNotifications } from '../hooks/useNotifications';
+import { useDirectChat } from '../hooks/useDirectChat';
 import { useDebounce } from '../hooks/useDebounce';
 import Layout from '../components/Layout';
 import Avatar from '../components/Avatar';
@@ -61,10 +61,8 @@ const Dashboard = () => {
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
   const [friends, setFriends] = useState([]);
-  const [chatFriend, setChatFriend] = useState(null);
-  const [chatMessages, setChatMessages] = useState([]);
-  const { getSocket, isUserOnline, lastSeenOf, sendMessage } = useSocket();
-  const { markMessagesAsRead, setActiveChat } = useNotifications();
+  const { isUserOnline, lastSeenOf } = useSocket();
+  const chat = useDirectChat((err) => setError(errorMessage(err, 'Could not load the conversation.')));
   const query = useDebounce(search, 300).trim();
   // The feed shown belongs to one filter; while the next one loads, show the skeleton.
   const filters = { view, tagId, query, unsolved };
@@ -100,25 +98,6 @@ const Dashboard = () => {
       stale = true;
     };
   }, [view, tagId, query, unsolved]);
-
-  useEffect(() => {
-    const socket = getSocket();
-    if (!socket || !chatFriend) return;
-    const onMessage = (message) => {
-      // Their messages, and ones this person sent them from another tab.
-      const isOwn = message.sender_id === user?.id;
-      if ((isOwn ? message.receiver_id : message.sender_id) !== chatFriend.id) return;
-      setChatMessages((prev) => [...prev, { ...message, isOwn }]);
-      if (!isOwn) markMessagesAsRead(chatFriend.id);
-    };
-    socket.on('receive_message', onMessage);
-    return () => socket.off('receive_message', onMessage);
-  }, [getSocket, chatFriend, user, markMessagesAsRead]);
-
-  useEffect(() => {
-    setActiveChat(chatFriend?.id ?? null);
-    return () => setActiveChat(null);
-  }, [chatFriend, setActiveChat]);
 
   const loadMore = async () => {
     setLoadingMore(true);
@@ -181,23 +160,6 @@ const Dashboard = () => {
     } catch (err) {
       setError(errorMessage(err, 'Could not update the like.'));
     }
-  };
-
-  const openChat = async (friend) => {
-    setChatFriend(friend);
-    setChatMessages([]);
-    try {
-      const { data } = await api.get(`/api/direct-messages/${friend.id}`);
-      setChatMessages(data.map((msg) => ({ ...msg, isOwn: Number(msg.sender_id) === Number(user?.id) })));
-      markMessagesAsRead(friend.id);
-    } catch (err) {
-      setError(errorMessage(err, 'Could not load the conversation.'));
-    }
-  };
-
-  const sendChat = (content) => {
-    setChatMessages((prev) => [...prev, { id: Date.now(), content, isOwn: true }]);
-    sendMessage(chatFriend.id, content);
   };
 
   const onlineCount = friends.filter((friend) => isUserOnline(friend.id)).length;
@@ -361,8 +323,8 @@ const Dashboard = () => {
                 user={friend}
                 subtitle={isUserOnline(friend.id) ? 'online' : lastSeen(lastSeenOf(friend.id, friend.last_seen))}
                 isOnline={isUserOnline(friend.id)}
-                isActive={chatFriend?.id === friend.id}
-                onClick={() => openChat(friend)}
+                isActive={chat.friend?.id === friend.id}
+                onClick={() => chat.open(friend)}
               />
             ))
           ) : (
@@ -379,13 +341,13 @@ const Dashboard = () => {
         </aside>
       </div>
 
-      {chatFriend && (
+      {chat.friend && (
         <div className="dash-chat">
           <ChatWindow
-            recipient={{ ...chatFriend, isOnline: isUserOnline(chatFriend.id) }}
-            messages={chatMessages}
-            onSendMessage={sendChat}
-            onClose={() => setChatFriend(null)}
+            recipient={{ ...chat.friend, isOnline: isUserOnline(chat.friend.id) }}
+            messages={chat.messages}
+            onSendMessage={chat.send}
+            onClose={chat.close}
           />
         </div>
       )}
