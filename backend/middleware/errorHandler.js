@@ -1,77 +1,27 @@
 const logger = require('../utils/logger');
 
+// An error whose message is meant for the person, with the status to answer with.
 class AppError extends Error {
-  constructor(message, statusCode = 500, isOperational = true) {
+  constructor(message, statusCode = 500) {
     super(message);
     this.statusCode = statusCode;
-    this.isOperational = isOperational;
-    this.timestamp = new Date().toISOString();
-    Error.captureStackTrace(this, this.constructor);
   }
 }
 
-// Centralized error handler middleware
+// Express 5 sends here whatever a handler throws, async ones included.
+// A mistake the person can fix (status below 500) keeps its message. Anything else gets a plain one:
+// its own message would show database errors and table names, so it goes only to the server log.
 const errorHandler = (err, req, res, next) => {
-  let error = { ...err };
-  error.message = err.message;
-  error.statusCode = err.statusCode || 500;
-
-  // Log error
-  logger.error('Error occurred', err, {
-    method: req.method,
-    url: req.url,
-    ip: req.ip,
-    userId: req.user?.id
-  });
-
-  // SQLite errors
-  if (err.code === 'SQLITE_CONSTRAINT') {
-    error.message = 'Duplicate entry or constraint violation';
-    error.statusCode = 400;
+  const status = err.statusCode || err.status || 500;
+  if (status >= 500) {
+    logger.error('Request failed', err, { method: req.method, url: req.originalUrl, userId: req.user?.id });
   }
-
-  // JWT errors
-  if (err.name === 'JsonWebTokenError') {
-    error.message = 'Invalid token';
-    error.statusCode = 401;
-  }
-
-  if (err.name === 'TokenExpiredError') {
-    error.message = 'Token expired';
-    error.statusCode = 401;
-  }
-
-  // Validation errors (should be caught by Joi middleware)
-  if (err.name === 'ValidationError') {
-    error.message = 'Validation failed';
-    error.statusCode = 400;
-  }
-
-  // Don't leak error details in production
-  const response = {
-    error: error.message,
-    statusCode: error.statusCode
-  };
-
-  if (process.env.NODE_ENV === 'development') {
-    response.stack = err.stack;
-    response.details = err;
-  }
-
-  res.status(error.statusCode).json(response);
-};
-
-// Async error wrapper
-const asyncHandler = (fn) => {
-  return (req, res, next) => {
-    Promise.resolve(fn(req, res, next)).catch(next);
-  };
+  res.status(status).json({ error: status < 500 ? err.message : 'Something went wrong. Please try again.' });
 };
 
 // 404 handler
 const notFound = (req, res, next) => {
-  const error = new AppError(`Route ${req.originalUrl} not found`, 404);
-  next(error);
+  next(new AppError(`Route ${req.originalUrl} not found`, 404));
 };
 
-module.exports = { errorHandler, asyncHandler, notFound, AppError };
+module.exports = { errorHandler, notFound, AppError };

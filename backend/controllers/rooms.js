@@ -87,7 +87,7 @@ exports.getAllRooms = async (req, res) => {
     res.json(rows);
   } catch (err) {
     console.error('Error in getAllRooms:', err);
-    res.status(500).json({ message: 'DB error', error: err.message });
+    res.status(500).json({ message: 'DB error' });
   }
 };
 

@@ -187,7 +187,7 @@ exports.getFriendsList = (req, res) => {
     res.json(allFriends);
   } catch (error) {
     console.error('getFriendsList error:', error);
-    res.status(500).json({ error: 'Server error', details: error.message });
+    res.status(500).json({ error: 'Server error' });
   }
 };
 
@@ -290,6 +290,6 @@ exports.searchUsers = (req, res) => {
     res.json(usersWithStatus);
   } catch (error) {
     console.error('searchUsers error:', error);
-    res.status(500).json({ error: 'Server error', details: error.message });
+    res.status(500).json({ error: 'Server error' });
   }
 };

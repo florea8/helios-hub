@@ -1,13 +1,13 @@
 const db = require('../config/db');
 const bcrypt = require('bcryptjs');
 const { getIO } = require('../socket');
-const { AppError, asyncHandler } = require('../middleware/errorHandler');
+const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const { saveImage, removeUpload } = require('../utils/images');
 const { interestsOf, setInterests } = require('../utils/interests');
 const { signToken } = require('../utils/tokens');
 
-exports.register = asyncHandler(async (req, res) => {
+exports.register = async (req, res) => {
   const { username, email, password, interests } = req.body;
 
   try {
@@ -29,10 +29,10 @@ exports.register = asyncHandler(async (req, res) => {
     }
     throw err;
   }
-});
+};
 
 // LOGIN
-exports.login = asyncHandler(async (req, res) => {
+exports.login = async (req, res) => {
   const { email, password } = req.body;
 
   const stmt = db.prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE');
@@ -62,10 +62,10 @@ exports.login = asyncHandler(async (req, res) => {
       profile_picture: user.profile_picture
     }
   });
-});
+};
 
 // CHANGE PASSWORD: ends every other session and answers with a token for this one
-exports.changePassword = asyncHandler(async (req, res) => {
+exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
 
@@ -84,7 +84,7 @@ exports.changePassword = asyncHandler(async (req, res) => {
 
   getIO().in(`user-${account.id}`).disconnectSockets(true);
   res.json({ token: signToken(account) });
-});
+};
 
 // Upload profile picture
 exports.uploadProfilePicture = async (req, res) => {
