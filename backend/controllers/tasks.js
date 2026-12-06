@@ -1,5 +1,5 @@
 const db = require('../config/db');
-const notificationsController = require('./notifications');
+const { notify } = require('./notifications');
 
 // Get socket.io instance (will be set by socket/index.js)
 let ioInstance = null;
@@ -58,30 +58,16 @@ exports.createTask = (req, res) => {
     const room = roomStmt.get(roomId);
 
     // Create notifications for all room members
-    members.forEach(member => {
-      const notifId = notificationsController.createNotification(
-        member.user_id,
-        'TASK_NEW',
-        'New Task Created',
-        `${req.user.username} created task "${title}" in ${room?.name || 'room'}`,
-        `/rooms?roomId=${roomId}`,
-        created_by,
-        taskId
-      );
-
-      // Send real-time notification
-      if (ioInstance && notifId) {
-        ioInstance.to(`user-${member.user_id}`).emit('new_notification', {
-          id: notifId,
-          type: 'TASK_NEW',
-          title: 'New Task Created',
-          message: `${req.user.username} created task "${title}" in ${room?.name || 'room'}`,
-          link: `/rooms?roomId=${roomId}`,
-          related_username: req.user.username,
-          created_at: new Date().toISOString()
-        });
-      }
-    });
+    members.forEach((member) =>
+      notify(member.user_id, {
+        type: 'TASK_NEW',
+        title: 'New Task Created',
+        message: `${req.user.username} created task "${title}" in ${room?.name || 'room'}`,
+        link: `/rooms?roomId=${roomId}`,
+        relatedUserId: created_by,
+        relatedId: taskId,
+      })
+    );
 
     announceTasks(roomId);
     res.json({
@@ -145,30 +131,16 @@ exports.updateTask = (req, res) => {
     }
 
     // Create notifications
-    members.forEach(member => {
-      const notifId = notificationsController.createNotification(
-        member.user_id,
-        'TASK_UPDATE',
-        'Task Updated',
-        `${req.user.username} ${changeMsg} in ${room?.name || 'room'}`,
-        `/rooms?roomId=${roomId}`,
-        req.user.id,
-        taskId
-      );
-
-      // Send real-time notification
-      if (ioInstance && notifId) {
-        ioInstance.to(`user-${member.user_id}`).emit('new_notification', {
-          id: notifId,
-          type: 'TASK_UPDATE',
-          title: 'Task Updated',
-          message: `${req.user.username} ${changeMsg} in ${room?.name || 'room'}`,
-          link: `/rooms?roomId=${roomId}`,
-          related_username: req.user.username,
-          created_at: new Date().toISOString()
-        });
-      }
-    });
+    members.forEach((member) =>
+      notify(member.user_id, {
+        type: 'TASK_UPDATE',
+        title: 'Task Updated',
+        message: `${req.user.username} ${changeMsg} in ${room?.name || 'room'}`,
+        link: `/rooms?roomId=${roomId}`,
+        relatedUserId: req.user.id,
+        relatedId: taskId,
+      })
+    );
 
     announceTasks(roomId);
     res.json({ success: true });

@@ -1,7 +1,6 @@
 const { Server } = require('socket.io');
 const db = require('../config/db');
 const { allowedOrigins } = require('../config/settings');
-const notificationsController = require('../controllers/notifications');
 const { startDeadlineChecker } = require('../utils/deadlineChecker');
 const { accountOf } = require('../utils/tokens');
 
@@ -222,7 +221,7 @@ function initializeSocket(server) {
   postsController.setSocketInstance(io);
 
   // Start deadline checker
-  startDeadlineChecker(io);
+  startDeadlineChecker();
 
   return io;
 }

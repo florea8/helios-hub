@@ -1,6 +1,6 @@
 const db = require('../config/db');
 const { getIO } = require('../socket');
-const notificationsController = require('./notifications');
+const { notify } = require('./notifications');
 const { removePost } = require('./posts');
 
 // Takes someone out of a room's live channels. Whoever is in the room's call drops them too: the call runs
@@ -156,33 +156,14 @@ exports.joinRoom = async (req, res) => {
 
     // Notify room creator about new member
     if (room.created_by !== userId) {
-      const notifId = notificationsController.createNotification(
-        room.created_by,
-        'ROOM_INVITE',
-        'New Room Member',
-        `${userInfo?.username || 'Someone'} joined room "${room.name}"`,
-        `/rooms?roomId=${id}`,
-        userId,
-        id
-      );
-
-      // Send real-time notification
-      if (notifId) {
-        try {
-          const io = getIO();
-          io.to(`user-${room.created_by}`).emit('new_notification', {
-            id: notifId,
-            type: 'ROOM_INVITE',
-            title: 'New Room Member',
-            message: `${userInfo?.username || 'Someone'} joined room "${room.name}"`,
-            link: `/rooms?roomId=${id}`,
-            related_username: userInfo?.username,
-            created_at: new Date().toISOString()
-          });
-        } catch (err) {
-          console.error('Error sending socket notification:', err);
-        }
-      }
+      notify(room.created_by, {
+        type: 'ROOM_INVITE',
+        title: 'New Room Member',
+        message: `${userInfo?.username || 'Someone'} joined room "${room.name}"`,
+        link: `/rooms?roomId=${id}`,
+        relatedUserId: userId,
+        relatedId: id,
+      });
     }
 
     res.json({ message: 'Joined room successfully' });

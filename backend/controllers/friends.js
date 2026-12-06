@@ -1,6 +1,5 @@
 const db = require('../config/db');
-const { getIO } = require('../socket');
-const notificationsController = require('./notifications');
+const { notify } = require('./notifications');
 
 // Send friend request
 exports.sendFriendRequest = (req, res) => {
@@ -45,36 +44,14 @@ exports.sendFriendRequest = (req, res) => {
     // Get sender info for notification
     const sender = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
 
-    // Create notification in database
-    const notifId = notificationsController.createNotification(
-      friendId,
-      'FRIEND_REQUEST',
-      'Friend Request',
-      `${sender?.username || 'Someone'} sent you a friend request`,
-      '/friends',
-      userId,
-      result.lastInsertRowid
-    );
-
-    // Notify recipient via socket if online
-    try {
-      const io = getIO();
-      
-      // Emit new notification event
-      if (notifId) {
-        io.to(`user-${friendId}`).emit('new_notification', {
-          id: notifId,
-          type: 'FRIEND_REQUEST',
-          title: 'Friend Request',
-          message: `${sender?.username || 'Someone'} sent you a friend request`,
-          link: '/friends',
-          related_username: sender?.username,
-          created_at: new Date().toISOString()
-        });
-      }
-    } catch (err) {
-      console.error('Error emitting friend request event:', err);
-    }
+    notify(friendId, {
+      type: 'FRIEND_REQUEST',
+      title: 'Friend Request',
+      message: `${sender?.username || 'Someone'} sent you a friend request`,
+      link: '/friends',
+      relatedUserId: userId,
+      relatedId: result.lastInsertRowid,
+    });
 
     res.json({ 
       message: 'Friend request sent',
@@ -106,36 +83,14 @@ exports.acceptFriendRequest = (req, res) => {
     // Get accepter info for notification
     const accepter = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
 
-    // Create notification in database for the original sender
-    const notifId = notificationsController.createNotification(
-      request.user_id,
-      'FRIEND_ACCEPT',
-      'Friend Request Accepted',
-      `${accepter?.username || 'Someone'} accepted your friend request`,
-      '/friends',
-      userId,
-      requestId
-    );
-
-    // Notify sender via socket if online
-    try {
-      const io = getIO();
-      
-      // Emit new notification event
-      if (notifId) {
-        io.to(`user-${request.user_id}`).emit('new_notification', {
-          id: notifId,
-          type: 'FRIEND_ACCEPT',
-          title: 'Friend Request Accepted',
-          message: `${accepter?.username || 'Someone'} accepted your friend request`,
-          link: '/friends',
-          related_username: accepter?.username,
-          created_at: new Date().toISOString()
-        });
-      }
-    } catch (err) {
-      console.error('Error emitting friend accepted event:', err);
-    }
+    notify(request.user_id, {
+      type: 'FRIEND_ACCEPT',
+      title: 'Friend Request Accepted',
+      message: `${accepter?.username || 'Someone'} accepted your friend request`,
+      link: '/friends',
+      relatedUserId: userId,
+      relatedId: requestId,
+    });
 
     res.json({ message: 'Friend request accepted' });
   } catch (error) {

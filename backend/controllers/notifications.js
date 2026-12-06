@@ -1,17 +1,21 @@
 const db = require('../config/db');
 
-// Helper function to create notification
-exports.createNotification = (userId, type, title, message, link = null, relatedUserId = null, relatedId = null) => {
+// Saves a notification and shows it at once on every page the person has open.
+// It runs after the action it reports has succeeded, so a failure here is logged instead of undoing that.
+exports.notify = (userId, { type, title, message, link = null, relatedUserId = null, relatedId = null }) => {
   try {
-    const stmt = db.prepare(`
-      INSERT INTO notifications (user_id, type, title, message, link, related_user_id, related_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-    const result = stmt.run(userId, type, title, message, link, relatedUserId, relatedId);
-    return result.lastInsertRowid;
+    const { lastInsertRowid: id } = db
+      .prepare(
+        'INSERT INTO notifications (user_id, type, title, message, link, related_user_id, related_id) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      )
+      .run(userId, type, title, message, link, relatedUserId, relatedId);
+    // Required here, not at the top: the socket module loads this one while it starts.
+    require('../socket')
+      .getIO()
+      .to(`user-${userId}`)
+      .emit('new_notification', { id, type, title, message, link, created_at: new Date().toISOString() });
   } catch (err) {
-    console.error('Error creating notification:', err);
-    return null;
+    console.error(`Could not notify user ${userId} (${type}):`, err.message);
   }
 };
 

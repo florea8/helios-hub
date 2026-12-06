@@ -1,12 +1,5 @@
 const db = require('../config/db');
-const notificationsController = require('../controllers/notifications');
-
-let ioInstance = null;
-
-// Set socket.io instance
-const setSocketInstance = (io) => {
-  ioInstance = io;
-};
+const { notify } = require('../controllers/notifications');
 
 // Check for upcoming task deadlines.
 // end_date is a day (YYYY-MM-DD), so a task is due at the end of that day: datetime(end_date, '+1 day').
@@ -36,29 +29,16 @@ const checkTaskDeadlines = () => {
     `).all();
 
     // Send notifications for 24-hour deadlines
-    tasks24h.forEach(task => {
-      const notifId = notificationsController.createNotification(
-        task.member_id,
-        'TASK_DEADLINE',
-        'Task Deadline Approaching',
-        `Task "${task.title}" in ${task.room_name} is due in less than 24 hours`,
-        `/rooms?roomId=${task.room_id}`,
-        task.created_by,
-        task.id
-      );
-
-      // Send real-time notification
-      if (ioInstance && notifId) {
-        ioInstance.to(`user-${task.member_id}`).emit('new_notification', {
-          id: notifId,
-          type: 'TASK_DEADLINE',
-          title: 'Task Deadline Approaching',
-          message: `Task "${task.title}" in ${task.room_name} is due in less than 24 hours`,
-          link: `/rooms?roomId=${task.room_id}`,
-          created_at: new Date().toISOString()
-        });
-      }
-    });
+    tasks24h.forEach((task) =>
+      notify(task.member_id, {
+        type: 'TASK_DEADLINE',
+        title: 'Task Deadline Approaching',
+        message: `Task "${task.title}" in ${task.room_name} is due in less than 24 hours`,
+        link: `/rooms?roomId=${task.room_id}`,
+        relatedUserId: task.created_by,
+        relatedId: task.id,
+      })
+    );
 
     // Find tasks due in 1 hour
     const tasks1h = db.prepare(`
@@ -84,29 +64,16 @@ const checkTaskDeadlines = () => {
     `).all();
 
     // Send notifications for 1-hour deadlines
-    tasks1h.forEach(task => {
-      const notifId = notificationsController.createNotification(
-        task.member_id,
-        'TASK_DEADLINE',
-        '⏰ URGENT: Task Deadline',
-        `Task "${task.title}" in ${task.room_name} is due in less than 1 hour!`,
-        `/rooms?roomId=${task.room_id}`,
-        task.created_by,
-        task.id
-      );
-
-      // Send real-time notification
-      if (ioInstance && notifId) {
-        ioInstance.to(`user-${task.member_id}`).emit('new_notification', {
-          id: notifId,
-          type: 'TASK_DEADLINE',
-          title: '⏰ URGENT: Task Deadline',
-          message: `Task "${task.title}" in ${task.room_name} is due in less than 1 hour!`,
-          link: `/rooms?roomId=${task.room_id}`,
-          created_at: new Date().toISOString()
-        });
-      }
-    });
+    tasks1h.forEach((task) =>
+      notify(task.member_id, {
+        type: 'TASK_DEADLINE',
+        title: '⏰ URGENT: Task Deadline',
+        message: `Task "${task.title}" in ${task.room_name} is due in less than 1 hour!`,
+        link: `/rooms?roomId=${task.room_id}`,
+        relatedUserId: task.created_by,
+        relatedId: task.id,
+      })
+    );
 
     if (tasks24h.length > 0 || tasks1h.length > 0) {
       console.log(`[Deadline Checker] Sent ${tasks24h.length} 24h and ${tasks1h.length} 1h deadline notifications`);
@@ -118,9 +85,7 @@ const checkTaskDeadlines = () => {
 };
 
 // Start the deadline checker (runs every 15 minutes)
-const startDeadlineChecker = (io) => {
-  setSocketInstance(io);
-  
+const startDeadlineChecker = () => {
   // Run immediately on startup
   checkTaskDeadlines();
   

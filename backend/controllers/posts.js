@@ -1,5 +1,5 @@
 const db = require('../config/db');
-const notificationsController = require('./notifications');
+const { notify } = require('./notifications');
 const { saveImage, removeUpload } = require('../utils/images');
 
 // Get socket instance - will be set by socket/index.js
@@ -274,28 +274,14 @@ exports.likePost = async (req, res) => {
     if (post.user_id !== userId) {
       const liker = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
       
-      const notifId = notificationsController.createNotification(
-        post.user_id,
-        'POST_LIKE',
-        'New Like',
-        `${liker?.username || 'Someone'} liked your post`,
-        `/posts/${id}`,
-        userId,
-        id
-      );
-
-      // Send real-time notification
-      if (ioInstance && notifId) {
-        ioInstance.to(`user-${post.user_id}`).emit('new_notification', {
-          id: notifId,
-          type: 'POST_LIKE',
-          title: 'New Like',
-          message: `${liker?.username || 'Someone'} liked your post`,
-          link: `/posts/${id}`,
-          related_username: liker?.username,
-          created_at: new Date().toISOString()
-        });
-      }
+      notify(post.user_id, {
+        type: 'POST_LIKE',
+        title: 'New Like',
+        message: `${liker?.username || 'Someone'} liked your post`,
+        link: `/posts/${id}`,
+        relatedUserId: userId,
+        relatedId: id,
+      });
     }
 
     res.json({ message: 'Post liked', like_count: likeCount });
@@ -399,26 +385,19 @@ exports.addComment = async (req, res) => {
     const name = comment.username;
     const about = post.title ? `"${post.title}"` : 'a post';
     const link = `/posts/${id}`;
-    const notify = (recipientId, message) => {
-      const notifId = notificationsController.createNotification(
-        recipientId, 'COMMENT_REPLY', 'New reply', message, link, userId, result.lastInsertRowid
-      );
-      if (ioInstance && notifId) {
-        ioInstance.to(`user-${recipientId}`).emit('new_notification', {
-          id: notifId,
-          type: 'COMMENT_REPLY',
-          title: 'New reply',
-          message,
-          link,
-          related_username: name,
-          created_at: new Date().toISOString()
-        });
-      }
-    };
+    const notifyReply = (recipientId, message) =>
+      notify(recipientId, {
+        type: 'COMMENT_REPLY',
+        title: 'New reply',
+        message,
+        link,
+        relatedUserId: userId,
+        relatedId: result.lastInsertRowid,
+      });
 
     // The post's author, unless they replied to themselves
     if (post.user_id !== userId) {
-      notify(post.user_id, `${name} replied to your post ${about}`);
+      notifyReply(post.user_id, `${name} replied to your post ${about}`);
     }
 
     // Everyone else who has replied to this post
@@ -427,7 +406,7 @@ exports.addComment = async (req, res) => {
       FROM post_comments
       WHERE post_id = ? AND user_id != ? AND user_id != ?
     `).all(id, userId, post.user_id);
-    others.forEach((other) => notify(other.user_id, `${name} also replied to ${about}`));
+    others.forEach((other) => notifyReply(other.user_id, `${name} also replied to ${about}`));
 
     res.status(201).json(comment);
   } catch (err) {

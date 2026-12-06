@@ -1,6 +1,6 @@
 const db = require('../config/db');
 const { getIO } = require('../socket');
-const notificationsController = require('../controllers/notifications');
+const { notify } = require('../controllers/notifications');
 
 // Sends a saved room message to everyone in the room, and notifies anyone it @mentions.
 // The message comes from the database, so its author and text cannot be forged by a client.
@@ -23,20 +23,14 @@ const announceRoomMessage = (message) => {
   for (const name of names) {
     const mentioned = findMember.get(name, message.room_id);
     if (!mentioned || mentioned.id === message.user_id) continue;
-    const notifId = notificationsController.createNotification(
-      mentioned.id, 'MENTION', 'You were mentioned', text, link, message.user_id, message.id
-    );
-    if (notifId) {
-      io.to(`user-${mentioned.id}`).emit('new_notification', {
-        id: notifId,
-        type: 'MENTION',
-        title: 'You were mentioned',
-        message: text,
-        link,
-        related_username: message.username,
-        created_at: new Date().toISOString(),
-      });
-    }
+    notify(mentioned.id, {
+      type: 'MENTION',
+      title: 'You were mentioned',
+      message: text,
+      link,
+      relatedUserId: message.user_id,
+      relatedId: message.id,
+    });
   }
 };
 
