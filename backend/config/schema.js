@@ -203,6 +203,23 @@ const addMissingColumns = (db) => {
   }
 };
 
+// Indexes for the lookups made on every page and message; without them SQLite reads whole tables, and the
+// feed alone took seconds at a few thousand posts (see test/schema.test.js). They come after the added
+// columns and the rebuilt notifications table, which they need.
+const INDEXES = `
+CREATE INDEX IF NOT EXISTS posts_created ON posts(created_at);
+CREATE INDEX IF NOT EXISTS posts_user ON posts(user_id);
+CREATE INDEX IF NOT EXISTS post_tags_tag ON post_tags(tag_id);
+CREATE INDEX IF NOT EXISTS post_comments_post ON post_comments(post_id);
+CREATE INDEX IF NOT EXISTS messages_room ON messages(room_id);
+CREATE INDEX IF NOT EXISTS messages_file ON messages(file_path) WHERE file_path IS NOT NULL;
+CREATE INDEX IF NOT EXISTS room_tasks_room ON room_tasks(room_id);
+CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, created_at);
+CREATE INDEX IF NOT EXISTS direct_messages_pair ON direct_messages(sender_id, receiver_id);
+CREATE INDEX IF NOT EXISTS direct_messages_unread ON direct_messages(receiver_id, read_at);
+CREATE INDEX IF NOT EXISTS friends_friend ON friends(friend_id);
+`;
+
 // The notifications CHECK once lacked POST_LIKE. SQLite cannot alter a CHECK, so such a table is rebuilt.
 const allowLikeNotifications = (db) => {
   const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notifications'").get();
@@ -219,6 +236,7 @@ const createSchema = (db) => {
   db.exec(TABLES);
   addMissingColumns(db);
   allowLikeNotifications(db);
+  db.exec(INDEXES);
 
   // Data fixes for databases made by older versions; each changes nothing once applied.
   // Room creators predate member roles.
