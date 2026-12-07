@@ -150,41 +150,16 @@ exports.getFriendsList = (req, res) => {
   const userId = req.user.id;
 
   try {
-    
-    // First, get all friends where current user is user_id
-    const friends1 = db.prepare(`
-      SELECT 
-        f.friend_id as id,
-        u.username,
-        u.profile_picture,
-        u.last_seen,
-        f.created_at as friends_since
+    // A friendship is one row either way round, so the friend is whichever side is not this person.
+    const friends = db.prepare(`
+      SELECT u.id, u.username, u.profile_picture, u.last_seen, f.created_at AS friends_since
       FROM friends f
-      JOIN users u ON f.friend_id = u.id
-      WHERE f.user_id = ? AND f.status = 'ACCEPTED'
-    `).all(userId);
-    
-    // Then, get all friends where current user is friend_id
-    const friends2 = db.prepare(`
-      SELECT 
-        f.user_id as id,
-        u.username,
-        u.profile_picture,
-        u.last_seen,
-        f.created_at as friends_since
-      FROM friends f
-      JOIN users u ON f.user_id = u.id
-      WHERE f.friend_id = ? AND f.status = 'ACCEPTED'
-    `).all(userId);
-    
-    // Combine both results and filter out current user (in case of invalid data)
-    const allFriends = [...friends1, ...friends2]
-      .filter(friend => friend.id !== userId)
-      .sort((a, b) => 
-        new Date(b.last_seen || 0) - new Date(a.last_seen || 0)
-      );
-    
-    res.json(allFriends);
+      JOIN users u ON u.id = CASE WHEN f.user_id = ? THEN f.friend_id ELSE f.user_id END
+      WHERE (f.user_id = ? OR f.friend_id = ?) AND f.status = 'ACCEPTED' AND u.id != ?
+      ORDER BY u.last_seen DESC
+    `).all(userId, userId, userId, userId);
+
+    res.json(friends);
   } catch (error) {
     console.error('getFriendsList error:', error);
     res.status(500).json({ error: 'Server error' });

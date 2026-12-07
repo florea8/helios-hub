@@ -104,3 +104,20 @@ test('a profile update changes only the fields it sends', async () => {
   assert.equal(cleared.bio, null);
   assert.equal(cleared.location, 'Cluj');
 });
+
+test('the friends list has friends from both sides of a request, most recently seen first', async () => {
+  const me = await app.signUp('center');
+  const asked = await app.signUp('asked'); // I sent the request
+  const asker = await app.signUp('asker'); // they sent it
+  await befriend(me, asked);
+  await befriend(asker, me);
+
+  // last_seen counts in whole seconds, so the two visits are a second apart.
+  await app.request('GET', '/api/auth/profile', { token: asked.token });
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  await app.request('GET', '/api/auth/profile', { token: asker.token });
+
+  const { body } = await app.request('GET', '/api/friends/list', { token: me.token });
+  assert.deepEqual(body.map((friend) => friend.id), [asker.id, asked.id]);
+  assert.deepEqual(Object.keys(body[0]).sort(), ['friends_since', 'id', 'last_seen', 'profile_picture', 'username']);
+});
