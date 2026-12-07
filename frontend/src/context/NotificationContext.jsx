@@ -18,46 +18,22 @@ export const NotificationProvider = ({ children }) => {
     activeChat.current = friendId;
   }, []);
 
-  // Fetch persistent notifications from backend
-  const fetchNotifications = useCallback(async () => {
-    if (!user) return;
-    try {
-      const res = await api.get('/api/notifications?limit=50');
-      setPersistentNotifications(res.data);
-      
-      // Update unread count
-      const unreadRes = await api.get('/api/notifications/unread-count');
-      setUnreadCount(unreadRes.data.count);
-    } catch (err) {
-      console.error('Failed to fetch notifications:', err);
-    }
-  }, [user]);
-
-  // Fetch initial unread counts
+  // Everything the header and panel count, loaded at sign-in; live events keep it current after that.
   useEffect(() => {
     if (!user) return;
-
-    const fetchUnreadCounts = async () => {
-      try {
-        const [requestsRes, unreadRes] = await Promise.all([
-          api.get('/api/friends/requests/pending'),
-          api.get('/api/direct-messages/unread'),
-        ]);
-        setPendingFriendRequests(requestsRes.data.length);
-        setUnreadMessages(unreadRes.data);
-        
-        // Fetch notifications
-        const res = await api.get('/api/notifications?limit=50');
-        setPersistentNotifications(res.data);
-        
-        const countRes = await api.get('/api/notifications/unread-count');
-        setUnreadCount(countRes.data.count);
-      } catch (err) {
-        console.error('Failed to fetch notification counts:', err);
-      }
-    };
-
-    fetchUnreadCounts();
+    Promise.all([
+      api.get('/api/friends/requests/pending'),
+      api.get('/api/direct-messages/unread'),
+      api.get('/api/notifications?limit=50'),
+      api.get('/api/notifications/unread-count'),
+    ])
+      .then(([requests, messages, list, count]) => {
+        setPendingFriendRequests(requests.data.length);
+        setUnreadMessages(messages.data);
+        setPersistentNotifications(list.data);
+        setUnreadCount(count.data.count);
+      })
+      .catch((err) => console.error('Failed to fetch notification counts:', err));
   }, [user]);
 
   const removeNotification = useCallback((id) => {
@@ -80,8 +56,9 @@ export const NotificationProvider = ({ children }) => {
 
     // Listen for new notifications from backend
     const handleNewNotification = (notification) => {
-      // Refresh notifications from backend to get the saved notification
-      fetchNotifications();
+      // It arrives as saved, so it goes straight into the panel instead of reloading the list.
+      setPersistentNotifications((prev) => [{ ...notification, read: 0 }, ...prev].slice(0, 50));
+      setUnreadCount((count) => count + 1);
 
       // Update pending friend requests count if it's a friend request
       if (notification.type === 'FRIEND_REQUEST') {
@@ -120,7 +97,7 @@ export const NotificationProvider = ({ children }) => {
       socket.off('new_notification', handleNewNotification);
       socket.off('receive_message', handleNewMessage);
     };
-  }, [getSocket, connected, addNotification, fetchNotifications, user?.id]);
+  }, [getSocket, connected, addNotification, user?.id]);
 
   const markMessagesAsRead = useCallback((friendId) => {
     setUnreadMessages(prev => {
@@ -159,16 +136,15 @@ export const NotificationProvider = ({ children }) => {
 
   // Delete notification
   const deleteNotification = useCallback(async (notificationId) => {
+    const wasUnread = !persistentNotifications.find((n) => n.id === notificationId)?.read;
     try {
       await api.delete(`/api/notifications/${notificationId}`);
       setPersistentNotifications(prev => prev.filter(n => n.id !== notificationId));
-      // Refetch to update count
-      const unreadRes = await api.get('/api/notifications/unread-count');
-      setUnreadCount(unreadRes.data.count);
+      if (wasUnread) setUnreadCount((count) => Math.max(0, count - 1));
     } catch (err) {
       console.error('Failed to delete notification:', err);
     }
-  }, []);
+  }, [persistentNotifications]);
 
   const decrementFriendRequests = useCallback(() => {
     setPendingFriendRequests(prev => Math.max(0, prev - 1));
@@ -190,7 +166,6 @@ export const NotificationProvider = ({ children }) => {
     getTotalUnreadMessages,
     removeNotification,
     addNotification,
-    fetchNotifications,
     markNotificationAsRead,
     markAllNotificationsAsRead,
     deleteNotification
