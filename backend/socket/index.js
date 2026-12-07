@@ -29,6 +29,7 @@ function initializeSocket(server) {
       const account = accountOf(token);
       if (!account) return next(new Error('Authentication error'));
       socket.userId = account.id;
+      socket.data.userId = account.id; // readable from other sockets through fetchSockets()
       next();
     } catch (err) {
       next(new Error('Authentication error'));
@@ -54,9 +55,10 @@ function initializeSocket(server) {
     // Anyone signed in can send any data with an event. An error escaping a handler would stop the whole
     // server, so a bad event is logged and refused instead.
     const on = (event, handler) =>
-      socket.on(event, async (data) => {
+      socket.on(event, async (data, ack) => {
         try {
-          await handler(data ?? {});
+          // answer() replies to a client that asked for one with a callback; otherwise it does nothing.
+          await handler(data ?? {}, typeof ack === 'function' ? ack : () => {});
         } catch (error) {
           console.error(`Socket event ${event} from user ${userId} failed:`, error.message);
           socket.emit('error', { message: 'That could not be processed.' });
@@ -141,17 +143,29 @@ function initializeSocket(server) {
     });
 
     // Voice chat WebRTC signaling events
-    on('voice-join-room', (data) => {
+    // The one joining hears back who is already in the call, muted or not; mute changes only reach
+    // the people present when they happen.
+    on('voice-join-room', async (data, answer) => {
       const { roomId } = data;
       if (!isMember(roomId)) return;
-      socket.join(`voice_${roomId}`);
+      const call = `voice_${roomId}`;
+      // Joined before the wait below, so a mute sent straight after joining finds this socket in the call.
+      socket.data.muted = false;
+      socket.join(call);
+      const present = (await io.in(call).fetchSockets()).filter((other) => other.data.userId !== userId);
 
-      // The name others see comes from the database, not from the client.
-      const me = db.prepare('SELECT username, profile_picture FROM users WHERE id = ?').get(userId);
-      socket.to(`voice_${roomId}`).emit('voice-user-joined', {
-        userId,
-        username: me.username,
-        profilePicture: me.profile_picture
+      // Names come from the database, not from the client.
+      const people = db.prepare('SELECT id, username, profile_picture FROM users WHERE id IN (SELECT value FROM json_each(?))');
+      const byId = new Map(people.all(JSON.stringify([userId, ...present.map((other) => other.data.userId)])).map((p) => [p.id, p]));
+      const me = byId.get(userId);
+      socket.to(call).emit('voice-user-joined', { userId, username: me.username, profilePicture: me.profile_picture });
+      answer({
+        participants: present.map(({ data: { userId: id, muted } }) => ({
+          userId: id,
+          username: byId.get(id)?.username,
+          profilePicture: byId.get(id)?.profile_picture,
+          isMuted: Boolean(muted),
+        })),
       });
     });
 
@@ -179,11 +193,12 @@ function initializeSocket(server) {
     on('voice-mute-toggle', (data) => {
       const { roomId, isMuted } = data;
       if (!socket.rooms.has(`voice_${roomId}`)) return;
+      socket.data.muted = Boolean(isMuted);
 
       // Broadcast mute status to others in voice room
       socket.to(`voice_${roomId}`).emit('voice-user-muted', {
         userId,
-        isMuted
+        isMuted: socket.data.muted
       });
     });
 

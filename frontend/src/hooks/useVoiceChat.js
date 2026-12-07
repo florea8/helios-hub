@@ -85,7 +85,8 @@ export function useVoiceChat(socket, roomId) {
     stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
     meter('self', stream.current);
     setActive(true);
-    socket.emit('voice-join-room', { roomId });
+    // The answer lists who is already in the call, with their names and whether they are muted.
+    socket.emit('voice-join-room', { roomId }, ({ participants = [] } = {}) => setOthers(participants));
   };
 
   const toggleMute = () => {
@@ -108,8 +109,8 @@ export function useVoiceChat(socket, roomId) {
     };
     const onSignal = ({ fromUserId, signal }) => {
       if (peers.current[fromUserId]) return peers.current[fromUserId].signal(signal);
-      // Someone who was already in the call is reaching out to us.
-      setOthers((prev) => [...prev, { userId: fromUserId }]);
+      // Someone who was already in the call is reaching out to us; the join answer usually listed them.
+      setOthers((prev) => (prev.some((other) => other.userId === fromUserId) ? prev : [...prev, { userId: fromUserId }]));
       connect(fromUserId, signal);
     };
     const onMuted = ({ userId, isMuted }) =>

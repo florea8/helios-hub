@@ -192,3 +192,20 @@ test('a caller who leaves the room is announced as gone', async () => {
   await app.request('POST', `/api/rooms/${roomId}/leave`, { token: member.token });
   assert.equal((await left).userId, member.id);
 });
+
+test('someone joining a call learns who is already in it and who is muted', async () => {
+  const { owner, member, roomId, ownerSocket, memberSocket } = await inCall();
+  const muted = next(memberSocket, 'voice-user-muted');
+  ownerSocket.emit('voice-mute-toggle', { roomId, isMuted: true });
+  await muted;
+
+  const late = await app.signUp('late');
+  await app.request('POST', `/api/rooms/${roomId}/join`, { token: late.token });
+  const lateSocket = await connect(late);
+  const { participants } = await lateSocket.timeout(3000).emitWithAck('voice-join-room', { roomId });
+  const byId = Object.fromEntries(participants.map((p) => [p.userId, p]));
+  assert.deepEqual(Object.keys(byId).map(Number).sort(), [owner.id, member.id].sort());
+  assert.equal(byId[owner.id].isMuted, true);
+  assert.equal(byId[owner.id].username, owner.username);
+  assert.equal(byId[member.id].isMuted, false);
+});
