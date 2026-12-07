@@ -6,6 +6,7 @@ const logger = require('../utils/logger');
 const { saveImage, removeUpload } = require('../utils/images');
 const { interestsOf, setInterests } = require('../utils/interests');
 const { signToken } = require('../utils/tokens');
+const { removePost } = require('./posts');
 
 exports.register = async (req, res) => {
   const { username, email, password, interests } = req.body;
@@ -84,6 +85,30 @@ exports.changePassword = async (req, res) => {
 
   getIO().in(`user-${account.id}`).disconnectSockets(true);
   res.json({ token: signToken(account) });
+};
+
+// DELETE ACCOUNT: everything the person made goes, the database's ON DELETE CASCADE does most of it.
+exports.deleteAccount = async (req, res) => {
+  const userId = req.user.id;
+  const user = db.prepare('SELECT password_hash, profile_picture FROM users WHERE id = ?').get(userId);
+  // 400 and not 401, which would sign the person out for a typo.
+  if (!(await bcrypt.compare(req.body.password, user.password_hash))) {
+    throw new AppError('That is not your password.', 400);
+  }
+
+  // Their posts go through removePost, so their rooms close for anyone inside and the files go too.
+  // Files they sent in other people's rooms are collected before the messages disappear.
+  const sentFiles = db.prepare('SELECT file_path FROM messages WHERE user_id = ? AND file_path IS NOT NULL').all(userId);
+  const posts = db.prepare('SELECT id, image FROM posts WHERE user_id = ?').all(userId);
+  db.transaction(() => {
+    posts.forEach(removePost);
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+  })();
+  removeUpload(user.profile_picture);
+  sentFiles.forEach((file) => removeUpload(file.file_path));
+
+  getIO().in(`user-${userId}`).disconnectSockets(true);
+  res.json({ message: 'Account deleted' });
 };
 
 // Upload profile picture

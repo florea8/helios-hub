@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import Layout from '../components/Layout';
 import Avatar from '../components/Avatar';
 import ChangePassword from '../components/ChangePassword';
+import DeleteAccount from '../components/DeleteAccount';
 import Dialog from '../components/Dialog';
 import InterestTag from '../components/InterestTag';
 import TagPicker from '../components/TagPicker';
@@ -53,6 +54,7 @@ const ProfilePage = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const fail = useCallback((fallback) => (err) => setError(errorMessage(err, fallback)), []);
 
   useEffect(() => {
@@ -245,6 +247,9 @@ const ProfilePage = () => {
                       <button type="button" className="button" onClick={() => setChangingPassword(true)}>
                         Change password
                       </button>
+                      <button type="button" className="link" onClick={() => setDeletingAccount(true)}>
+                        Delete account
+                      </button>
                       <span className="label">{profile.is_profile_public === 0 ? 'Private profile' : 'Public profile'}</span>
                     </>
                   ) : (
@@ -354,6 +359,10 @@ const ProfilePage = () => {
             setNotice('Your password was changed.');
           }}
         />
+      </Dialog>
+
+      <Dialog open={deletingAccount} title="Delete account" onClose={() => setDeletingAccount(false)}>
+        <DeleteAccount />
       </Dialog>
 
       <Dialog open={Boolean(form)} title="Edit profile" onClose={() => setForm(null)}>

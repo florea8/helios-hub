@@ -57,6 +57,10 @@ const schemas = {
     password: Joi.string().required()
   }),
 
+  deleteAccount: Joi.object({
+    password: Joi.string().required().messages({ 'any.required': 'Enter your password.', 'string.empty': 'Enter your password.' })
+  }),
+
   changePassword: Joi.object({
     currentPassword: Joi.string().required().messages({ 'string.empty': 'Enter your current password.' }),
     newPassword

@@ -7,6 +7,7 @@ const { loginAccountLimiter, registerLimiter } = require('../middleware/rateLimi
 
 router.post('/register', registerLimiter, validate('register'), authController.register);
 router.post('/login', loginAccountLimiter, validate('login'), authController.login);
+router.delete('/account', authenticate, validate('deleteAccount'), authController.deleteAccount);
 router.put('/password', authenticate, validate('changePassword'), authController.changePassword);
 router.post('/upload-profile-picture', authenticate, authController.uploadProfilePicture);
 router.get('/profile', authenticate, authController.getProfile);
