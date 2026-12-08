@@ -553,6 +553,11 @@
   border: 2px dashed var(--ink);
 }
 
+.not-found {
+  max-width: 760px;
+  padding-block: 48px 80px;
+}
+
 .empty h3 {
   font-size: 1.0625rem;
   font-weight: 800;

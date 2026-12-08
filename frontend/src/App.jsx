@@ -10,6 +10,7 @@ import LoadingSkeleton from './components/LoadingSkeleton';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import NotFound from './pages/NotFound';
 
 // Lazy load all other pages
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -54,6 +55,7 @@ function App() {
                 <Route path="/posts/:postId" element={<RequireAuth><PostPage /></RequireAuth>} />
                 <Route path="/rooms" element={<RequireAuth><Rooms /></RequireAuth>} />
                 <Route path="/friends" element={<RequireAuth><Friends /></RequireAuth>} />
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
           </Router>
