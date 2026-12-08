@@ -1,7 +1,7 @@
 {
   "name": "helios",
   "version": "1.0.0",
-  "description": "Collaborative platform for students",
+  "description": "A social network built around interests, with project rooms, live chat and voice",
   "private": true,
   "scripts": {
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
