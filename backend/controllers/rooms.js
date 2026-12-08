@@ -424,7 +424,9 @@ exports.updateMemberRole = async (req, res) => {
 
     // Update role
     const updateStmt = db.prepare('UPDATE room_members SET role = ? WHERE room_id = ? AND user_id = ?');
-    updateStmt.run(role, id, memberId);
+    if (updateStmt.run(role, id, memberId).changes === 0) {
+      return res.status(404).json({ message: 'Member not found' });
+    }
 
     // Get updated member info
     const memberStmt = db.prepare(`

@@ -118,6 +118,17 @@ const schemas = {
     description: Joi.string().max(500).allow('', null),
     postId: Joi.number().integer().positive().required()
   }),
+
+  roomSettings: Joi.object({
+    description: Joi.string().max(500).allow('', null).default(null),
+    rules: Joi.string().max(2000).allow('', null).default(null)
+  }),
+
+  // null for both stops the music.
+  roomMusic: Joi.object({
+    url: Joi.string().max(500).uri({ scheme: ['http', 'https'] }).allow('', null).default(null),
+    title: Joi.string().max(200).allow('', null).default(null)
+  }),
 };
 
 // Validation middleware

@@ -331,7 +331,7 @@ function Music({ room, setRoom, onError }) {
         }}
       >
         <input className="field-input" type="url" aria-label="YouTube link" placeholder="YouTube link" value={url} onChange={(e) => setUrl(e.target.value)} required />
-        <input className="field-input" aria-label="Title" placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input className="field-input" aria-label="Title" placeholder="Title (optional)" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         <button type="submit" className="button">
           Play for the room
         </button>
@@ -407,11 +407,11 @@ function About({ room, setRoom, user, onError, onLeave }) {
           <form className="form" onSubmit={save}>
             <label className="field">
               <span className="label">Description</span>
-              <textarea className="field-input" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} autoFocus />
+              <textarea className="field-input" rows={3} maxLength={500} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} autoFocus />
             </label>
             <label className="field">
               <span className="label">Rules</span>
-              <textarea className="field-input" rows={4} value={form.rules} onChange={(e) => setForm({ ...form, rules: e.target.value })} />
+              <textarea className="field-input" rows={4} maxLength={2000} value={form.rules} onChange={(e) => setForm({ ...form, rules: e.target.value })} />
             </label>
             <button type="submit" className="button button-primary">
               Save

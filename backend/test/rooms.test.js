@@ -208,3 +208,20 @@ test('rooms and replies can only be read when signed in', async () => {
     assert.equal((await app.request('GET', url, { token: outsider.token })).status, 200, url);
   }
 });
+
+test('room settings, music and roles check what they are given', async () => {
+  const { roomId } = await app.openRoom(owner);
+  const send = (method, url, body) => app.request(method, `/api/rooms/${roomId}${url}`, { token: owner.token, body });
+
+  assert.equal((await send('PUT', '/settings', { description: 'About robots', rules: 'Be kind' })).status, 200);
+  assert.equal((await send('PUT', '/settings', { description: 'x'.repeat(501), rules: '' })).status, 400);
+  assert.equal((await send('PUT', '/settings', { description: '', rules: 'y'.repeat(2001) })).status, 400);
+
+  assert.equal((await send('PUT', '/music', { url: 'https://youtu.be/dQw4w9WgXcQ', title: 'Focus' })).status, 200);
+  assert.equal((await send('PUT', '/music', { url: null, title: null })).status, 200);
+  assert.equal((await send('PUT', '/music', { url: 'https://youtu.be/dQw4w9WgXcQ', title: 'z'.repeat(201) })).status, 400);
+  assert.equal((await send('PUT', '/music', { url: { not: 'text' } })).status, 400);
+  assert.equal((await send('PUT', '/music', { url: 'javascript:alert(1)' })).status, 400);
+
+  assert.equal((await send('PUT', `/members/${outsider.id}/role`, { role: 'moderator' })).status, 404);
+});
