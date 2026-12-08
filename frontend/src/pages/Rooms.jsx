@@ -24,6 +24,7 @@ const Rooms = () => {
   const [messages, setMessages] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [error, setError] = useState('');
+  const [goneRoom, setGoneRoom] = useState(null); // a room id from an old link that no longer exists
   const [draft, setDraft] = useState(null); // new-room form, null while closed
   const voice = useVoiceChat(socket, roomId);
   const fail = useCallback((fallback) => (err) => setError(errorMessage(err, fallback)), []);
@@ -73,7 +74,7 @@ const Rooms = () => {
     let stale = false;
     loadRoom(roomId)
       .then((loaded) => !stale && showRoom(loaded))
-      .catch(fail('Could not open the room.'));
+      .catch((err) => (err.response?.status === 404 ? setGoneRoom(roomId) : fail('Could not open the room.')(err)));
     socket?.emit('join-room', roomId);
     return () => {
       stale = true;
@@ -208,7 +209,9 @@ const Rooms = () => {
               {error}
             </div>
           )}
-          {!current ? (
+          {!current && goneRoom === roomId ? (
+            <EmptyState title="This room is gone" message="Its owner may have deleted it. Pick another one from the list." />
+          ) : !current ? (
             <EmptyState
               title={roomId ? 'Opening the room…' : 'Pick a room'}
               message={roomId ? 'One moment.' : 'Choose one from the list, or start a new one.'}

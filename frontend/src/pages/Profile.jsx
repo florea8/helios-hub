@@ -45,6 +45,7 @@ const ProfilePage = () => {
   const own = id === user?.id;
   const [profile, setProfile] = useState(null);
   const [hidden, setHidden] = useState(false); // private profile of someone else
+  const [missing, setMissing] = useState(false); // no such person, e.g. a deleted account
   const [posts, setPosts] = useState(null);
   const [rooms, setRooms] = useState([]);
   const [tab, setTab] = useState('posts');
@@ -66,7 +67,8 @@ const ProfilePage = () => {
     let stale = false;
     Promise.all([
       api.get(`/api/profile/${id}`).catch((err) => {
-        if (err.response?.status === 403) return null;
+        // Private (403) or gone (404) is something to show, not an error.
+        if ([403, 404].includes(err.response?.status)) return { status: err.response.status };
         throw err;
       }),
       // Rooms have their own tab, so the posts they create are left out here.
@@ -75,8 +77,9 @@ const ProfilePage = () => {
     ])
       .then(([details, authored, joined]) => {
         if (stale) return;
-        setProfile(details?.data || null);
-        setHidden(!details);
+        setProfile(details.data || null);
+        setHidden(details.status === 403);
+        setMissing(details.status === 404);
         setPosts(authored.data.posts);
         setRooms(joined.data);
       })
@@ -194,10 +197,12 @@ const ProfilePage = () => {
           </div>
         )}
 
-        {hidden ? (
+        {missing ? (
+          <EmptyState title="This person is not here" message="The account may have been deleted." />
+        ) : hidden ? (
           <EmptyState title="This profile is private" message="Only its owner can see it." />
         ) : !profile ? (
-          <LoadingSkeleton count={3} />
+          !error && <LoadingSkeleton count={3} />
         ) : (
           <>
             <header className="profile-head">
