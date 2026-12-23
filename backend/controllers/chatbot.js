@@ -74,25 +74,12 @@ Be friendly, short and practical. Answer in the language of the question.`
   return generateSimpleResponse(message);
 };
 
-// Handle chatbot message
+// Answers a question in a room. The route has already checked the room, the membership and the question.
 exports.handleChatbotMessage = async (req, res) => {
   const { roomId } = req.params;
   const { content } = req.body;
-  const userId = req.user.id;
-
-  if (!roomId || !content) {
-    return res.status(400).json({ message: 'Room ID and content required' });
-  }
 
   try {
-    // Check if user is member of room
-    const memberCheck = db.prepare('SELECT * FROM room_members WHERE room_id = ? AND user_id = ?');
-    const isMember = memberCheck.get(roomId, userId);
-
-    if (!isMember) {
-      return res.status(403).json({ message: 'You must be a room member' });
-    }
-
     // Get recent conversation history for context (last 10 messages)
     const historyStmt = db.prepare(`
       SELECT m.content, m.user_id, u.username 

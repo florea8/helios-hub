@@ -112,6 +112,14 @@ const schemas = {
     tags: Joi.array().items(Joi.number().integer().positive()).max(8).unique().required()
   }),
 
+  // A question to the room assistant, as long as a room message can be.
+  askAssistant: Joi.object({
+    content: Joi.string().trim().min(1).max(1000).required().messages({
+      'string.empty': 'Write a question for the assistant.',
+      'string.max': 'Questions to the assistant can be at most 1000 characters.'
+    })
+  }),
+
   // Room schemas
   createRoom: Joi.object({
     name: Joi.string().min(3).max(100).required(),

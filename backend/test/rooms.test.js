@@ -177,6 +177,32 @@ test('the assistant answers members in English', async () => {
   assert.equal(refused.status, 403);
 });
 
+test('questions to the assistant are limited in length and, per person, in number', async () => {
+  const { roomId } = await app.openRoom(owner);
+  const tooLong = await app.request('POST', `/api/chatbot/${roomId}`, { token: owner.token, body: { content: 'x'.repeat(1001) } });
+  assert.equal(tooLong.status, 400);
+  const empty = await app.request('POST', `/api/chatbot/${roomId}`, { token: owner.token, body: { content: '   ' } });
+  assert.equal(empty.status, 400);
+
+  // Each question is a paid call to the AI service, so one person cannot send them without end.
+  const limited = await startServer({ RATE_LIMIT_ASSISTANT_MAX: '2' });
+  try {
+    const asker = await limited.signUp('asker');
+    const other = await limited.signUp('other');
+    const room = await limited.openRoom(asker);
+    await limited.request('POST', `/api/rooms/${room.roomId}/join`, { token: other.token });
+    const ask = (person) =>
+      limited.request('POST', `/api/chatbot/${room.roomId}`, { token: person.token, body: { content: 'help' } });
+
+    assert.equal((await ask(asker)).status, 201);
+    assert.equal((await ask(asker)).status, 201);
+    assert.equal((await ask(asker)).status, 429);
+    assert.equal((await ask(other)).status, 201);
+  } finally {
+    await limited.stop();
+  }
+});
+
 test('a task cannot be due before it starts', async () => {
   const { roomId } = await app.openRoom(owner);
   const bad = await app.request('POST', `/api/tasks/${roomId}`, {

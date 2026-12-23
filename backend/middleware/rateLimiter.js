@@ -66,8 +66,20 @@ const messageLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Questions to the room assistant, per account. Each one is a paid call to the AI service, so this is
+// far below the message limit. It runs after sign-in, so it counts the person and not their address.
+const assistantLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_ASSISTANT_MAX) || 20,
+  keyGenerator: (req) => String(req.user.id),
+  message: 'You have asked the assistant a lot of questions. Try again in a few minutes.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 module.exports = {
   apiLimiter,
+  assistantLimiter,
   authLimiter,
   loginAccountLimiter,
   registerLimiter,
