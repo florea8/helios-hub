@@ -255,7 +255,11 @@ export default function Friends() {
                       <UserListItem
                         key={person.id}
                         user={person}
-                        subtitle={isUserOnline(person.id) ? 'online' : lastSeen(lastSeenOf(person.id, person.last_seen))}
+                        subtitle={
+                          person.friendship_status === 'friend'
+                            ? isUserOnline(person.id) ? 'online' : lastSeen(lastSeenOf(person.id, person.last_seen))
+                            : null
+                        }
                         actions={
                           <button
                             type="button"

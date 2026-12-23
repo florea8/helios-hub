@@ -8,6 +8,25 @@ const { accountOf } = require('../utils/tokens');
 const onlineUsers = new Map();
 let ioInstance = null;
 
+// Who is online, and when they left, is only shared with their friends.
+const friendIdsOf = (userId) =>
+  db.prepare(`
+    SELECT CASE WHEN user_id = ? THEN friend_id ELSE user_id END AS id FROM friends
+    WHERE (user_id = ? OR friend_id = ?) AND status = 'ACCEPTED'
+  `).all(userId, userId, userId).map((row) => row.id);
+
+const tellFriends = (io, userId, event) => {
+  const rooms = friendIdsOf(userId).map((id) => `user-${id}`);
+  if (rooms.length) io.to(rooms).emit(event, { userId });
+};
+
+// Two people who just became friends learn whether the other is online, without reloading.
+const introduce = (a, b) => {
+  if (!ioInstance) return;
+  if (onlineUsers.has(a)) ioInstance.to(`user-${b}`).emit('user_online', { userId: a });
+  if (onlineUsers.has(b)) ioInstance.to(`user-${a}`).emit('user_online', { userId: b });
+};
+
 function initializeSocket(server) {
   const io = new Server(server, {
     cors: {
@@ -47,10 +66,10 @@ function initializeSocket(server) {
     // Join a personal room for notifications
     socket.join(`user-${userId}`);
 
-    if (cameOnline) socket.broadcast.emit('user_online', { userId });
+    if (cameOnline) tellFriends(io, userId, 'user_online');
 
-    // Send current online users to the newly connected user
-    socket.emit('online_users', Array.from(onlineUsers.keys()));
+    // The friends who are online right now
+    socket.emit('online_users', friendIdsOf(userId).filter((id) => onlineUsers.has(id)));
 
     // Anyone signed in can send any data with an event. An error escaping a handler would stop the whole
     // server, so a bad event is logged and refused instead.
@@ -222,7 +241,7 @@ function initializeSocket(server) {
       } catch (error) {
         console.error('Error updating last_seen on disconnect:', error);
       }
-      socket.broadcast.emit('user_offline', { userId });
+      tellFriends(io, userId, 'user_offline');
     });
   });
 
@@ -250,3 +269,4 @@ function getIO() {
 
 module.exports = initializeSocket;
 module.exports.getIO = getIO;
+module.exports.introduce = introduce;

@@ -59,6 +59,27 @@ test('search finds people by name, never the assistant and never by email', asyn
   assert.equal(assistant.body.length, 0);
 });
 
+test('only friends see when someone was last around, in search and in suggestions', async () => {
+  const me = await app.signUp('looker');
+  const friend = await app.signUp('seenpal');
+  const stranger = await app.signUp('seenstranger');
+  await befriend(me, friend);
+
+  const { body: found } = await app.request('GET', '/api/friends/search?query=seen', { token: me.token });
+  const byId = Object.fromEntries(found.map((person) => [person.id, person]));
+  assert.ok(byId[friend.id].last_seen);
+  assert.equal(byId[stranger.id].last_seen, null);
+
+  const { body: tag } = await app.request('POST', '/api/tags', { token: me.token, body: { name: 'Lockpicking' } });
+  for (const person of [me, stranger]) {
+    await app.request('PUT', '/api/profile/interests', { token: person.token, body: { tags: [tag.id] } });
+  }
+  const { body: suggested } = await app.request('GET', '/api/friends/suggestions', { token: me.token });
+  const suggestion = suggested.find((person) => person.id === stranger.id);
+  assert.ok(suggestion);
+  assert.equal('last_seen' in suggestion, false);
+});
+
 test('profile links must be web addresses', async () => {
   const me = await app.signUp('links');
   const save = (fields) => app.request('PUT', '/api/profile/update', { token: me.token, body: { bio: 'Hi', ...fields } });

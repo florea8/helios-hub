@@ -103,6 +103,53 @@ test("a direct message also reaches the sender's other tabs, but not the one tha
   assert.equal(echoed, false);
 });
 
+// Connects and also returns the list of online people the server sends right after.
+const connectWithList = (person) =>
+  new Promise((resolve, reject) => {
+    const socket = io(app.base, { auth: { token: person.token }, transports: ['websocket'], reconnection: false });
+    open.push(socket);
+    socket.once('online_users', (online) => resolve({ socket, online }));
+    socket.on('connect_error', reject);
+  });
+
+test('only friends learn when someone comes online and leaves', async () => {
+  const ana = await app.signUp('ana');
+  const ben = await app.signUp('ben');
+  const stranger = await app.signUp('stranger');
+  await befriend(ana, ben);
+  const [benSocket, strangerSocket] = [await connect(ben), await connect(stranger)];
+
+  const strangerHeard = [];
+  for (const event of ['user_online', 'user_offline']) {
+    strangerSocket.on(event, ({ userId }) => userId === ana.id && strangerHeard.push(event));
+  }
+
+  const cameOnline = next(benSocket, 'user_online');
+  const { socket: anaSocket, online } = await connectWithList(ana);
+  assert.deepEqual(await cameOnline, { userId: ana.id });
+  assert.deepEqual(online, [ben.id]); // the stranger is online too, but is not listed
+
+  const left = next(benSocket, 'user_offline');
+  anaSocket.close();
+  assert.deepEqual(await left, { userId: ana.id });
+
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.deepEqual(strangerHeard, []);
+});
+
+test('two people who become friends learn that the other is online', async () => {
+  const ana = await app.signUp('ana');
+  const ben = await app.signUp('ben');
+  const [anaSocket, benSocket] = [await connect(ana), await connect(ben)];
+
+  const { body } = await app.request('POST', '/api/friends/request', { token: ana.token, body: { friendId: ben.id } });
+  const anaHears = next(anaSocket, 'user_online');
+  const benHears = next(benSocket, 'user_online');
+  await app.request('POST', `/api/friends/accept/${body.requestId}`, { token: ben.token });
+  assert.deepEqual(await anaHears, { userId: ben.id });
+  assert.deepEqual(await benHears, { userId: ana.id });
+});
+
 test('typing reaches a friend, and nobody else', async () => {
   const ana = await app.signUp('ana');
   const ben = await app.signUp('ben');

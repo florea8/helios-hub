@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { notify } = require('./notifications');
+const socket = require('../socket');
 
 // Send friend request
 exports.sendFriendRequest = (req, res) => {
@@ -79,6 +80,7 @@ exports.acceptFriendRequest = (req, res) => {
 
     // Update status to ACCEPTED
     db.prepare('UPDATE friends SET status = ? WHERE id = ?').run('ACCEPTED', requestId);
+    socket.introduce(request.user_id, userId);
 
     // Get accepter info for notification
     const accepter = db.prepare('SELECT username FROM users WHERE id = ?').get(userId);
@@ -198,7 +200,7 @@ exports.getSuggestions = (req, res) => {
 
   try {
     const rows = db.prepare(`
-      SELECT u.id, u.username, u.profile_picture, u.last_seen, COUNT(*) AS shared_count,
+      SELECT u.id, u.username, u.profile_picture, COUNT(*) AS shared_count,
              json_group_array(json_object('id', t.id, 'name', t.name, 'color', t.color)) AS shared
       FROM user_interests mine
       JOIN user_interests theirs ON theirs.tag_id = mine.tag_id AND theirs.user_id != mine.user_id
@@ -259,7 +261,8 @@ exports.searchUsers = (req, res) => {
       let friendship_status = 'none';
       if (link?.status === 'ACCEPTED') friendship_status = 'friend';
       else if (link?.status === 'PENDING') friendship_status = link.user_id === userId ? 'request_sent' : 'request_received';
-      return { ...user, friendship_status };
+      // When someone was last around is for their friends only.
+      return { ...user, last_seen: friendship_status === 'friend' ? user.last_seen : null, friendship_status };
     });
 
     res.json(usersWithStatus);
